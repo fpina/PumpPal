@@ -1,8 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { rememberTimeZone } from '$lib/workout-date';
+	import { onMount } from 'svelte';
 	import '../app.css';
 
 	let { children, data } = $props();
+
+	onMount(rememberTimeZone);
 </script>
 
 <header class="sticky top-0 z-50 border-b border-white/6 bg-[#07100c]/86 backdrop-blur-xl">
@@ -39,6 +43,17 @@
 						</p>
 					</div>
 				</div>
+				<a href={resolve('/progress')} class="button-ghost !min-h-10 !px-3" aria-label="Progress">
+					<svg
+						viewBox="0 0 24 24"
+						class="size-4"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2.5"
+						aria-hidden="true"><path d="M5 20v-6M12 20V4M19 20v-9" /></svg
+					>
+					<span class="hidden sm:inline">Progress</span>
+				</a>
 				<a href={resolve('/workouts/new')} class="button-primary !min-h-10 !px-3 sm:!px-4">
 					<svg
 						viewBox="0 0 24 24"

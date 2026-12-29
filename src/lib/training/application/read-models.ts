@@ -1,4 +1,5 @@
 import type { PersonalBestKind, SetComparison, SetPerformance } from '../domain/set-performance';
+import type { PerformedSet } from '../domain/training-progress';
 import type {
 	SessionCapabilities,
 	SessionLifecycle,
@@ -85,4 +86,11 @@ export interface PreviousPerformance {
 	lastPerformed: Record<number, string>;
 	/** By Set Target id. */
 	sets: Record<number, SetPreviousPerformance>;
+}
+
+export interface TrainingHistory {
+	/** Every Set Result, oldest first. */
+	sets: PerformedSet[];
+	/** The exercises that have a Set Result, by name. */
+	exercises: CatalogEntry[];
 }

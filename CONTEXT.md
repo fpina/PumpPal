@@ -40,6 +40,14 @@ _Avoid_: Last workout, history
 A Set Result that improves on all of an Athlete's earlier Set Results for an exercise by load, reps at the same load, or estimated one-rep max.
 _Avoid_: Record, PR
 
+**Training Volume**:
+The reps of a Set Result multiplied by its load, added up over completed sets. A set without a load has none, because an Athlete's bodyweight is unknown.
+_Avoid_: Tonnage, workload
+
+**Estimated Max**:
+The heaviest load an Athlete could probably lift once, derived from a Set Result as load × (1 + reps ÷ 30). An estimate, never a Set Result.
+_Avoid_: 1RM, max lift
+
 **Training Segment**:
 One continuous timed interval within a Training Session. Reopening a finished Training Session begins another segment without rewriting earlier segments.
 _Avoid_: Timer interval, resume period

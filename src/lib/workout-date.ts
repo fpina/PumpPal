@@ -1,3 +1,6 @@
+/** Tells the server which calendar day it is for the Athlete. */
+export const TIME_ZONE_COOKIE = 'pumppal-time-zone';
+
 function dateParts(date: Date, timeZone: string) {
 	const parts = new Intl.DateTimeFormat('en-US', {
 		timeZone,
@@ -14,6 +17,12 @@ export function workoutDateFromInstant(instant: Date, timeZone: string) {
 	const { year, month, day } = dateParts(instant, timeZone);
 	if (!year || !month || !day) throw new Error('Could not derive Workout Date.');
 	return `${year}-${month}-${day}`;
+}
+
+/** Runs in the browser, the only place that knows the Athlete's time zone. */
+export function rememberTimeZone() {
+	const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+	document.cookie = `${TIME_ZONE_COOKIE}=${encodeURIComponent(timeZone)}; path=/; max-age=31536000; samesite=lax`;
 }
 
 export function currentWorkoutDate() {
