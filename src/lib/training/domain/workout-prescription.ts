@@ -1,4 +1,5 @@
 import type { SetPerformance } from './set-performance';
+import { workingSets } from './target-suggestion';
 
 /** Entities added by a command have no id until they are stored. */
 export interface SetTarget extends SetPerformance {
@@ -221,6 +222,46 @@ export function deleteSetTarget(
 			prescription,
 			located.exerciseIndex,
 			located.targets.filter(({ id }) => id !== setTargetId)
+		)
+	};
+}
+
+/**
+ * Gives the working sets of an exercise a new target and leaves its warm-ups alone. An exercise
+ * without any Set Target gets `setCount` new ones.
+ */
+export function setWorkingTarget(
+	prescription: WorkoutPrescription,
+	facts: TrainingFacts,
+	prescriptionExerciseId: number,
+	{ reps, weight, weightUnit }: SetPerformance,
+	setCount: number
+): PrescriptionDecision {
+	if (!canEditPrescription(facts)) return rejected('invalid_transition');
+	const index = prescription.exercises.findIndex(({ id }) => id === prescriptionExerciseId);
+	if (index < 0) return rejected('not_found');
+
+	const { targets } = prescription.exercises[index];
+	const target = { reps, weight, weightUnit };
+	if (targets.length === 0) {
+		const added = Array.from({ length: setCount }, () => ({
+			...target,
+			id: null,
+			restSeconds: null
+		}));
+		return { ok: true, prescription: replaceExercise(prescription, index, added) };
+	}
+
+	const working = new Set(workingSets(targets, (entry) => entry));
+	for (const { id } of working) {
+		if (id !== null && !canEditSetTarget(facts, id)) return rejected('invalid_transition');
+	}
+	return {
+		ok: true,
+		prescription: replaceExercise(
+			prescription,
+			index,
+			targets.map((entry) => (working.has(entry) ? { ...entry, ...target } : entry))
 		)
 	};
 }

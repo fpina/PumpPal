@@ -1,8 +1,9 @@
-import { trainingQueries, workoutBuilder } from '$lib/server/training';
+import { targetSuggestions, trainingQueries, workoutBuilder } from '$lib/server/training';
 import type {
 	WorkoutBuilderCommand,
 	WorkoutBuilderRejection
 } from '$lib/training/application/workout-builder';
+import type { TargetSuggestions } from '$lib/training/application/read-models';
 import type { AthleteId } from '$lib/training/domain/athlete-id';
 import { logOperationalFailure } from '$lib/server/operational-log';
 import { positiveRouteId, requireAthleteId } from '$lib/server/workout-route';
@@ -16,7 +17,8 @@ import {
 	updateSetSchema,
 	updateWorkoutSchema,
 	workoutExerciseMutationSchema,
-	workoutMutationSchema
+	workoutMutationSchema,
+	workingTargetSchema
 } from '$lib/types/workout.validation';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { randomUUID } from 'node:crypto';
@@ -105,7 +107,15 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		throw error(404, 'Workout not found.');
 	}
 
-	return { workout, availableExercises, repeatToken: randomUUID() };
+	// Suggestions are optional, so a failure to make them must not keep an Athlete from planning.
+	const suggestions: TargetSuggestions = workout.capabilities.canStart
+		? await targetSuggestions.forPrescription(athleteId, workout).catch((cause) => {
+				logOperationalFailure('workout.suggest_targets', cause);
+				return {};
+			})
+		: {};
+
+	return { workout, availableExercises, suggestions, repeatToken: randomUUID() };
 };
 
 export const actions: Actions = {
@@ -431,6 +441,52 @@ export const actions: Actions = {
 				weightUnit: 'kg',
 				restTimeSeconds: ''
 			}
+		};
+	},
+
+	setWorkingTarget: async ({ request, locals }) => {
+		const athleteId = requireAthleteId(locals);
+		const formData = await request.formData();
+		const values = {
+			workoutExerciseId: String(formData.get('workoutExerciseId') ?? ''),
+			reps: String(formData.get('reps') ?? ''),
+			weight: String(formData.get('weight') ?? ''),
+			weightUnit: String(formData.get('weightUnit') ?? 'kg'),
+			setCount: String(formData.get('setCount') ?? '')
+		};
+		const result = workingTargetSchema.safeParse(values);
+		if (!result.success)
+			return fail(400, {
+				intent: 'setWorkingTarget' as const,
+				success: false,
+				message: 'Check the target.',
+				errors: result.error.flatten().fieldErrors,
+				values
+			});
+
+		const { workoutExerciseId, ...target } = result.data;
+		const applied = await applyBuilderCommand(
+			'workout.set_working_target',
+			athleteId,
+			{ type: 'set_working_target', prescriptionExerciseId: workoutExerciseId, ...target },
+			{
+				intent: 'setWorkingTarget' as const,
+				errors: {},
+				values
+			},
+			{
+				notFound: 'Prescription Exercise not found.',
+				invalidTransition: 'These Set Targets can no longer be edited.',
+				operational: 'Could not use that target. Please try again.'
+			}
+		);
+		if (!applied.ok) return applied.response;
+		return {
+			intent: 'setWorkingTarget' as const,
+			success: true,
+			message: 'Set Targets updated.',
+			errors: {},
+			values
 		};
 	},
 

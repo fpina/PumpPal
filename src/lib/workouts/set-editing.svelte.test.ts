@@ -1,4 +1,5 @@
 import type { ExerciseView, SetView } from '$lib/training/application/read-models';
+import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FormFeedback } from './form-feedback';
@@ -23,7 +24,8 @@ function show({
 	sets = [setView()],
 	editable = true,
 	feedback = null as FormFeedback,
-	canRemove = true
+	canRemove = true,
+	suggestion = undefined as TargetSuggestion | undefined
 } = {}) {
 	const entry: ExerciseView = {
 		id: 3,
@@ -33,7 +35,7 @@ function show({
 		sets,
 		capabilities: { canRemove }
 	};
-	return render(PrescriptionExercise, { entry, isLast: false, editable, feedback });
+	return render(PrescriptionExercise, { entry, isLast: false, editable, suggestion, feedback });
 }
 
 const submissions = vi.fn<(body: URLSearchParams, action: string) => void>();
@@ -162,4 +164,62 @@ it('moves an exercise to the neighbouring position', async () => {
 	await fireEvent.click(screen.getByRole('button', { name: 'Move Bench press down' }));
 	await vi.waitFor(() => expect(submissions).toHaveBeenCalledTimes(1));
 	expect(submissions.mock.calls[0][0].get('order')).toBe('2');
+});
+
+describe('a suggested target', () => {
+	const suggestion: TargetSuggestion = {
+		kind: 'increase',
+		target: { reps: 8, weight: 65, weightUnit: 'lb' },
+		setCount: 3,
+		reason: 'All target reps completed twice at 60 lb.'
+	};
+	const sent = () => Object.fromEntries(submissions.mock.lastCall![0]);
+	beforeEach(() => submissions.mockClear());
+
+	it('is explained and changes nothing until it is accepted', async () => {
+		show({ suggestion });
+		expect(screen.getByText(suggestion.reason)).toBeInTheDocument();
+		expect(submissions).not.toHaveBeenCalled();
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Use for 1 set' }));
+		expect(submissions.mock.lastCall![1]).toBe('?/setWorkingTarget');
+		expect(sent()).toMatchObject({ workoutExerciseId: '3', reps: '8', weight: '65' });
+	});
+
+	it('can be adjusted first', async () => {
+		show({ suggestion });
+		await fireEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+		await fireEvent.input(screen.getByLabelText('Load (lb)'), { target: { value: '62.5' } });
+		await fireEvent.click(screen.getByRole('button', { name: 'Use for 1 set' }));
+		expect(sent()).toMatchObject({ reps: '8', weight: '62.5', weightUnit: 'lb' });
+	});
+
+	it('can be ignored and brought back', async () => {
+		show({ suggestion });
+		await fireEvent.click(screen.getByRole('button', { name: 'Ignore' }));
+		expect(screen.queryByText(suggestion.reason)).not.toBeInTheDocument();
+		await fireEvent.click(screen.getByRole('button', { name: 'Show suggested target' }));
+		expect(screen.getByText(suggestion.reason)).toBeInTheDocument();
+		expect(submissions).not.toHaveBeenCalled();
+	});
+
+	it('names the sets it changes', () => {
+		const warmUp = setView({ id: 6, weight: 40 });
+		const { unmount } = show({ suggestion, sets: [warmUp, setView({ setNumber: 2 })] });
+		expect(screen.getByRole('button', { name: 'Use for the heaviest set' })).toBeVisible();
+		unmount();
+		show({ suggestion, sets: [] });
+		expect(screen.getByRole('button', { name: 'Add 3 sets' })).toBeVisible();
+	});
+
+	it('has nothing to accept when it is already the target', () => {
+		show({ suggestion, sets: [setView({ weight: 65 })] });
+		expect(screen.getByText(/Already your target/)).toBeVisible();
+		expect(screen.queryByRole('button', { name: /^Use for/ })).not.toBeInTheDocument();
+	});
+
+	it('says why there is none', () => {
+		show({ suggestion: { kind: 'none', reason: 'Not enough yet.' } });
+		expect(screen.getByText('Not enough yet.', { exact: false })).toBeVisible();
+	});
 });

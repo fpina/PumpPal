@@ -8,6 +8,7 @@ import {
 	moveExercise,
 	removeExercise,
 	repeatPrescription,
+	setWorkingTarget,
 	updateDetails,
 	updateSetTarget,
 	type PrescriptionDecision,
@@ -122,4 +123,38 @@ it('repeats what was prescribed with new identities', () => {
 	expect(exerciseIds(repeated)).toEqual([null, null, null]);
 	expect(repeated.exercises[0].targets).toEqual([target(null), target(null), target(null)]);
 	expect(repeated.exercises[1].notes).toBe('Belt');
+});
+
+describe('a new target for the working sets', () => {
+	const heavier = setPerformance(8, 102.5, 'kg');
+
+	it('leaves warm-ups, rest, and identities alone', () => {
+		const warmUp = { id: 99, ...setPerformance(8, 60, 'kg'), restSeconds: 30 };
+		const [first, ...others] = prescription.exercises;
+		const withWarmUp = {
+			...prescription,
+			exercises: [{ ...first, targets: [warmUp, ...first.targets] }, ...others]
+		};
+		const changed = accept(setWorkingTarget(withWarmUp, untouched, 10, heavier, 5));
+		expect(changed.exercises[0].targets).toEqual([
+			warmUp,
+			...first.targets.map((entry) => ({ ...entry, weight: 102.5 }))
+		]);
+		expect(changed.exercises.slice(1)).toEqual(others);
+	});
+
+	it('adds sets to an exercise that has none', () => {
+		const changed = accept(setWorkingTarget(prescription, untouched, 12, heavier, 3));
+		expect(changed.exercises[2].targets).toEqual(
+			Array.from({ length: 3 }, () => ({ ...heavier, id: null, restSeconds: null }))
+		);
+	});
+
+	it.each([
+		['a performed set', performedFirst, 10, invalid],
+		['a historical prescription', historical, 10, invalid],
+		['an unknown exercise', untouched, 999, notFound]
+	])('is rejected for %s', (_, facts, id, rejection) => {
+		expect(setWorkingTarget(prescription, facts, id, heavier, 3)).toEqual(rejection);
+	});
 });

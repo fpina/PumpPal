@@ -48,6 +48,14 @@ _Avoid_: Tonnage, workload
 The heaviest load an Athlete could probably lift once, derived from a Set Result as load × (1 + reps ÷ 30). An estimate, never a Set Result.
 _Avoid_: 1RM, max lift
 
+**Working Set**:
+A set at the heaviest prescribed load of an exercise in one Workout Prescription. Lighter sets are warm-ups.
+_Avoid_: Top set, main set
+
+**Target Suggestion**:
+An optional next target for the Working Sets of an exercise, derived from recent finished Training Sessions and always given with its reason. It changes a Set Target only when the Athlete accepts it.
+_Avoid_: Recommendation, coaching, auto-progression
+
 **Training Segment**:
 One continuous timed interval within a Training Session. Reopening a finished Training Session begins another segment without rewriting earlier segments.
 _Avoid_: Timer interval, resume period

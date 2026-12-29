@@ -10,6 +10,7 @@ import {
 	moveExercise,
 	removeExercise,
 	repeatPrescription,
+	setWorkingTarget,
 	updateDetails,
 	updateSetTarget,
 	type PrescriptionDecision
@@ -54,6 +55,11 @@ interface Commands {
 	add_set_target: { prescriptionExerciseId: number } & SetTargetValues;
 	update_set_target: { prescriptionExerciseId: number; setTargetId: number } & SetTargetValues;
 	delete_set_target: { setTargetId: number };
+	set_working_target: {
+		prescriptionExerciseId: number;
+		/** How many sets to add when the exercise has none. */
+		setCount: number;
+	} & Pick<SetTargetValues, 'reps' | 'weight' | 'weightUnit'>;
 }
 
 /** The identities a successful command creates. Commands not listed create none. */
@@ -268,6 +274,24 @@ const handlers: Handlers = {
 			deleteSetTarget(prescription, facts, setTargetId)
 		);
 		return edited.ok ? { ok: true, command: 'delete_set_target' } : edited;
+	},
+
+	async set_working_target(stores, athleteId, command) {
+		const { prescriptionExerciseId, setCount, reps, weight, weightUnit } = command;
+		const edited = await edit(
+			stores,
+			athleteId,
+			{ prescriptionExerciseId },
+			(prescription, facts) =>
+				setWorkingTarget(
+					prescription,
+					facts,
+					prescriptionExerciseId,
+					setPerformance(reps, weight, weightUnit),
+					setCount
+				)
+		);
+		return edited.ok ? { ok: true, command: 'set_working_target' } : edited;
 	}
 };
 

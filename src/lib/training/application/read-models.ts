@@ -1,4 +1,5 @@
 import type { PersonalBestKind, SetComparison, SetPerformance } from '../domain/set-performance';
+import type { TargetSuggestion } from '../domain/target-suggestion';
 import type { PerformedSet } from '../domain/training-progress';
 import type {
 	SessionCapabilities,
@@ -94,3 +95,13 @@ export interface TrainingHistory {
 	/** The exercises that have a Set Result, by name. */
 	exercises: CatalogEntry[];
 }
+
+/** What a prescription must say about itself to receive suggestions. */
+export interface PrescriptionToPlan {
+	/** The Workout Date. */
+	date: string;
+	exercises: { exercise: Pick<CatalogEntry, 'id'> }[];
+}
+
+/** By exercise id. */
+export type TargetSuggestions = Record<number, TargetSuggestion>;

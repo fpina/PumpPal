@@ -90,6 +90,7 @@
 				{entry}
 				isLast={index === workout.exercises.length - 1}
 				{editable}
+				suggestion={data.suggestions[entry.exercise.id]}
 				feedback={form}
 			/>
 		{:else}

@@ -54,6 +54,13 @@ export const addSetSchema = z.object({
 	restTimeSeconds: optionalInteger()
 });
 
+export const workingTargetSchema = addSetSchema
+	.pick({ workoutExerciseId: true, weight: true, weightUnit: true })
+	.extend({
+		reps: z.coerce.number().int().min(1, 'Aim for at least one rep.').max(10_000),
+		setCount: z.coerce.number().int().min(1).max(20)
+	});
+
 export const updateSetSchema = addSetSchema.extend({
 	setId: z.coerce.number().int().positive('Set is required.')
 });

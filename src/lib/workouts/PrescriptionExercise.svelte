@@ -2,20 +2,24 @@
 	import { enhance } from '$app/forms';
 	import type { ExerciseView } from '$lib/training/application/read-models';
 	import type { SetPerformance } from '$lib/training/domain/set-performance';
+	import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
 	import ConfirmForm from './ConfirmForm.svelte';
 	import { rejectionOf, type FormFeedback } from './form-feedback';
 	import SetTargetEditor from './SetTargetEditor.svelte';
 	import SetTargetFields from './SetTargetFields.svelte';
+	import SuggestedTarget from './SuggestedTarget.svelte';
 
 	interface Props {
 		entry: ExerciseView;
 		isLast: boolean;
 		/** Whether the Workout Prescription still accepts changes. */
 		editable: boolean;
+		/** Absent once the Training Session has started. */
+		suggestion?: TargetSuggestion;
 		feedback: FormFeedback;
 	}
 
-	let { entry, isLast, editable, feedback }: Props = $props();
+	let { entry, isLast, editable, suggestion, feedback }: Props = $props();
 	const headingId = $props.id();
 
 	const stateLabels = {
@@ -107,6 +111,9 @@
 	</header>
 
 	<div class="p-5 sm:p-7">
+		{#if editable && suggestion}
+			<SuggestedTarget {entry} {suggestion} {feedback} />
+		{/if}
 		{#if entry.sets.length > 0}
 			<div class="overflow-x-auto rounded-xl border border-white/6">
 				<table>
