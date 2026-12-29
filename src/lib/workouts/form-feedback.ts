@@ -6,7 +6,6 @@ export type FormFeedback =
 			message: string;
 			errors: Record<string, string[] | undefined>;
 			values: Record<string, string | undefined>;
-			targetId?: number | null;
 	  }
 	| null
 	| undefined;

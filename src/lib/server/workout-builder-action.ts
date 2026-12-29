@@ -1,0 +1,82 @@
+import type {
+	WorkoutBuilderCommand,
+	WorkoutBuilderOutcome
+} from '$lib/training/application/workout-builder';
+import { fail, type RequestEvent } from '@sveltejs/kit';
+import type { z } from 'zod';
+import { logOperationalFailure } from './operational-log';
+import { workoutBuilder } from './training';
+import { positiveRouteId, requireAthleteId } from './workout-route';
+
+type CommandType = WorkoutBuilderCommand['type'];
+
+interface BuilderAction<S extends z.ZodObject, T extends CommandType> {
+	/** Lets the page show the feedback at the form it belongs to. */
+	intent: string;
+	/** The name in the operational log. */
+	operation: string;
+	/** Its keys are the form fields that are read. */
+	schema: S;
+	command: (input: z.infer<S>, workoutId: number) => WorkoutBuilderCommand<T>;
+	/** What the Athlete reads. */
+	messages: {
+		invalid: string;
+		notFound: string;
+		invalidTransition: string;
+		conflict?: string;
+		operational: string;
+		/** Or where to go next. */
+		done: string | ((outcome: Extract<WorkoutBuilderOutcome<T>, { ok: true }>) => never);
+	};
+}
+
+/** One form action of the workout page: read the form, run one Workout Builder command, report. */
+export function builderAction<S extends z.ZodObject, T extends CommandType>({
+	intent,
+	operation,
+	schema,
+	command,
+	messages
+}: BuilderAction<S, T>) {
+	return async ({
+		request,
+		locals,
+		params
+	}: Pick<RequestEvent<{ workoutId: string }>, 'request' | 'locals' | 'params'>) => {
+		const athleteId = requireAthleteId(locals);
+		const formData = await request.formData();
+		const values: Record<string, string> = Object.fromEntries(
+			Object.keys(schema.shape).map((field) => [field, String(formData.get(field) ?? '')])
+		);
+		const rejected = (
+			status: number,
+			message: string,
+			errors: Record<string, string[] | undefined> = {}
+		) => fail(status, { intent, success: false, message, errors, values });
+
+		const workoutId = positiveRouteId(params.workoutId);
+		const input = schema.safeParse(values);
+		if (!input.success) {
+			return rejected(400, messages.invalid, input.error.flatten().fieldErrors);
+		}
+		// A form that names its workout must name the one it was submitted to.
+		if (!workoutId || ('workoutId' in input.data && input.data.workoutId !== workoutId)) {
+			return rejected(400, messages.invalid);
+		}
+
+		let outcome;
+		try {
+			outcome = await workoutBuilder.execute<T>(athleteId, command(input.data, workoutId));
+		} catch (cause) {
+			logOperationalFailure(operation, cause);
+			return rejected(500, messages.operational);
+		}
+		if (!outcome.ok) {
+			if (outcome.code === 'not_found') return rejected(404, messages.notFound);
+			const isConflict = outcome.code === 'conflict';
+			return rejected(409, (isConflict && messages.conflict) || messages.invalidTransition);
+		}
+		if (typeof messages.done === 'function') return messages.done(outcome as never);
+		return { intent, success: true, message: messages.done, errors: {}, values: {} };
+	};
+}
