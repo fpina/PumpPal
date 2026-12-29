@@ -28,6 +28,14 @@ _Avoid_: Workout exercise, junction entry
 The reps and load an Athlete actually performs for a Set Target.
 _Avoid_: Actual set, completed set
 
+**Previous Performance**:
+The Set Results of an exercise from the most recent earlier Training Session in which the Athlete performed it, matched set by set with the current session.
+_Avoid_: Last workout, history
+
+**Personal Best**:
+A Set Result that improves on all of an Athlete's earlier Set Results for an exercise by load, reps at the same load, or estimated one-rep max.
+_Avoid_: Record, PR
+
 **Training Segment**:
 One continuous timed interval within a Training Session. Reopening a finished Training Session begins another segment without rewriting earlier segments.
 _Avoid_: Timer interval, resume period

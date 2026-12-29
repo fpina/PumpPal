@@ -57,8 +57,8 @@ test('an athlete can repeat populated and empty workouts without duplicating sub
 	await page.getByRole('button', { name: 'Start Training Session' }).click();
 	const liveSet = page.locator('.live-set').first();
 	await liveSet.getByRole('button', { name: 'Activate Set Target' }).click();
-	await liveSet.getByLabel('Set Result reps').fill('9');
-	await liveSet.getByLabel('Set Result load').fill('70');
+	await liveSet.getByLabel('Reps').fill('9');
+	await liveSet.getByLabel('Load').fill('70');
 	await liveSet.getByRole('button', { name: 'Record Set Result' }).click();
 	page.once('dialog', (dialog) => dialog.accept());
 	await page.getByRole('button', { name: 'Finish Training Session' }).click();

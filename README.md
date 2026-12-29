@@ -57,6 +57,7 @@ With intelligent workout suggestions tailored to your goals, a fast and intuitiv
 - User-owned workout logging
 - Shared Catalog Exercises and private Custom Exercises
 - Sets, reps, weight, rest time, and completion tracking
+- Previous Performance beside every set during live training
 
 Performance visualization and intelligent workout suggestions remain future work.
 

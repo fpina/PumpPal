@@ -39,22 +39,22 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 
 	const firstSet = page.locator('.live-set').first();
 	await firstSet.getByRole('button', { name: 'Activate Set Target' }).click();
-	await firstSet.getByLabel('Set Result reps').fill('9');
-	await firstSet.getByLabel('Set Result load').fill('102.5');
+	await firstSet.getByLabel('Reps').fill('9');
+	await firstSet.getByLabel('Load').fill('102.5');
 	await firstSet.getByRole('button', { name: 'Record Set Result' }).click();
 	await expect(page.getByText('1 / 2 sets complete')).toBeVisible();
 	await expect(page.getByText('Rest timer')).toBeVisible();
 
 	await page.reload();
 	await expect(page.getByText('1 / 2 sets complete')).toBeVisible();
-	await expect(firstSet.getByText('Set Target 8 reps · 100 kg')).toBeVisible();
-	await expect(firstSet.getByText('Set Result 9 reps · 102.5 kg')).toBeVisible();
+	await expect(firstSet.getByText('Target 8 × 100 kg')).toBeVisible();
+	await expect(firstSet.getByText('9 × 102.5 kg')).toBeVisible();
 	await expect(page.getByText(/Rest (timer|complete)/)).toBeVisible();
 	await expect(page.getByText('Rest complete', { exact: true })).toBeVisible({ timeout: 5_000 });
 
 	const secondSet = page.locator('.live-set').nth(1);
 	await secondSet.getByRole('button', { name: 'Skip Set Target' }).click();
-	await expect(secondSet.getByText('skipped', { exact: true })).toBeVisible();
+	await expect(secondSet.getByText('Skipped', { exact: true })).toBeVisible();
 
 	await page.goto(detailUrl);
 	await expect(page.getByRole('link', { name: 'Resume Training Session' })).toBeVisible();
@@ -87,9 +87,7 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 
 	await page.getByRole('button', { name: 'Reopen Training Session' }).click();
 	await expect(page.getByRole('button', { name: 'Finish Training Session' })).toBeVisible();
-	await expect(
-		page.locator('.live-set').first().getByText('Set Result 9 reps · 102.5 kg')
-	).toBeVisible();
+	await expect(page.locator('.live-set').first().getByText('9 × 102.5 kg')).toBeVisible();
 	await expect(
 		page.locator('.live-set').first().getByRole('button', { name: 'Activate Set Target' })
 	).toHaveCount(0);

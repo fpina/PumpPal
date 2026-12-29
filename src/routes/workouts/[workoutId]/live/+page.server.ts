@@ -1,4 +1,5 @@
 import { logOperationalFailure } from '$lib/server/operational-log';
+import { previousPerformance } from '$lib/server/services/previous-performance';
 import { trainingSession } from '$lib/server/services/training-session';
 import type { TrainingSessionOutcome } from '$lib/server/services/training-session';
 import { positiveRouteId, requireAthleteId } from '$lib/server/workout-route';
@@ -41,7 +42,15 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		throw error(500, 'Could not load this Training Session.');
 	}
 	if (!workout) throw error(404, 'Workout not found.');
-	return { workout };
+	if (workout.sessionStatus !== 'active') return { workout, performance: null };
+
+	try {
+		return { workout, performance: await previousPerformance.forSession(athleteId, workout) };
+	} catch (cause) {
+		// History is a training aid: losing it must not stop the Athlete from recording sets.
+		logOperationalFailure('previous_performance.load', cause);
+		return { workout, performance: null };
+	}
 };
 
 export const actions: Actions = {

@@ -2,7 +2,20 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { activeDurationSeconds, formatDuration, remainingRestSeconds } from '$lib/live-workout';
+	import {
+		formatConvertedLoad,
+		formatSetPerformance,
+		type PersonalBestKind,
+		type WeightUnit
+	} from '$lib/set-comparison';
+	import { formatWorkoutDate } from '$lib/workout-date';
 	import { onMount } from 'svelte';
+
+	const personalBestLabels: Record<PersonalBestKind, string> = {
+		load: 'New best load',
+		reps: 'New best reps',
+		estimated_max: 'New best est. max'
+	};
 
 	let { data, form } = $props();
 	let now = $state(Date.now());
@@ -123,39 +136,86 @@
 					<header>
 						<span>{String(exerciseIndex + 1).padStart(2, '0')}</span>
 						<div>
-							<p>{workoutExercise.exercise.muscleGroup || 'Exercise'}</p>
+							<p class="muscle-group">{workoutExercise.exercise.muscleGroup || 'Exercise'}</p>
 							<h2>{workoutExercise.exercise.name}</h2>
+							{#if data.performance}
+								{@const lastPerformed = data.performance.lastPerformed[workoutExercise.exerciseId]}
+								<p class="last-performed">
+									{lastPerformed
+										? `Last trained ${formatWorkoutDate(lastPerformed)}`
+										: 'First time. Today sets your baseline.'}
+								</p>
+							{:else}
+								<p class="last-performed">Past results are unavailable right now.</p>
+							{/if}
 						</div>
 					</header>
 					<div class="set-stack">
 						{#each workoutExercise.sets as exerciseSet (exerciseSet.id)}
+							{@const history = data.performance?.sets[exerciseSet.id]}
+							{@const target = {
+								reps: exerciseSet.reps,
+								weight: exerciseSet.weight,
+								weightUnit: exerciseSet.weightUnit as WeightUnit
+							}}
+							{@const result =
+								exerciseSet.status === 'completed' && exerciseSet.actualReps !== null
+									? {
+											reps: exerciseSet.actualReps,
+											weight: exerciseSet.actualWeight,
+											weightUnit: exerciseSet.actualWeightUnit as WeightUnit
+										}
+									: null}
+							{@const convertedLoad = history?.previous
+								? formatConvertedLoad(history.previous, (result ?? target).weightUnit)
+								: null}
 							<article class={`live-set status-${exerciseSet.status}`}>
 								<div class="set-summary">
-									<span class="set-number">{exerciseSet.setNumber}</span>
-									<div>
-										<strong
-											>Set Target {exerciseSet.reps} reps · {exerciseSet.weight !== null
-												? `${exerciseSet.weight} ${exerciseSet.weightUnit}`
-												: 'Bodyweight'}</strong
-										>
-										{#if exerciseSet.status === 'completed' && exerciseSet.actualReps !== null}
-											<small
-												>Set Result {exerciseSet.actualReps} reps · {exerciseSet.actualWeight !==
-												null
-													? `${exerciseSet.actualWeight} ${exerciseSet.actualWeightUnit}`
-													: 'Bodyweight'}</small
-											>
+									<span class="set-number"
+										>{exerciseSet.setNumber}<span class="sr-only">, {exerciseSet.status}</span
+										></span
+									>
+									<div class="last-time">
+										<span>Last time</span>
+										{#if history?.previous}
+											<strong>{formatSetPerformance(history.previous)}</strong>
+											{#if convertedLoad}<small>{convertedLoad}</small>{/if}
 										{:else}
+											<strong class="no-history">{data.performance ? 'No result' : '—'}</strong>
+										{/if}
+									</div>
+									<div>
+										{#if result}
+											<span>Set Result</span>
+											<strong>{formatSetPerformance(result)}</strong>
+											{#if formatSetPerformance(result) !== formatSetPerformance(target)}
+												<small>Target {formatSetPerformance(target)}</small>
+											{/if}
+										{:else}
+											<span>Set Target</span>
+											<strong>{formatSetPerformance(target)}</strong>
 											<small>{exerciseSet.restTimeSeconds ?? 0}s rest</small>
 										{/if}
 									</div>
-									<span class="status-pill">{exerciseSet.status}</span>
 								</div>
+								{#if exerciseSet.status === 'skipped' || history?.comparison || history?.personalBest}
+									<div class="set-feedback">
+										{#if exerciseSet.status === 'skipped'}<span>Skipped</span>{/if}
+										{#if history?.comparison}
+											<span class={`comparison-${history.comparison.direction}`}
+												>{history.comparison.label}</span
+											>
+										{/if}
+										{#if history?.personalBest}
+											<span class="personal-best">{personalBestLabels[history.personalBest]}</span>
+										{/if}
+									</div>
+								{/if}
 								{#if exerciseSet.capabilities.canComplete}
 									<form method="POST" action="?/recordSetResult" use:enhance class="actual-form">
 										<input type="hidden" name="setId" value={exerciseSet.id} />
 										<label
-											>Set Result reps<input
+											>Reps<input
 												name="reps"
 												type="number"
 												min="0"
@@ -164,7 +224,7 @@
 											/></label
 										>
 										<label
-											>Set Result load<input
+											>Load<input
 												name="weight"
 												type="number"
 												min="0"
@@ -356,6 +416,13 @@
 	}
 	.live-exercise header p {
 		margin: 0;
+	}
+	.live-exercise header .last-performed {
+		margin-top: 0.2rem;
+		color: #9fb0a7;
+		font-size: 0.8rem;
+	}
+	.live-exercise header .muscle-group {
 		color: #3ee8cf;
 		font-size: 0.62rem;
 		font-weight: 850;
@@ -379,8 +446,8 @@
 	}
 	.set-summary {
 		display: grid;
-		grid-template-columns: auto 1fr auto;
-		align-items: center;
+		grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+		align-items: start;
 		gap: 0.75rem;
 	}
 	.set-number {
@@ -392,24 +459,52 @@
 		background: #18251f;
 		font-weight: 950;
 	}
-	.set-summary strong,
-	.set-summary small {
+	.set-summary div > * {
 		display: block;
 	}
+	.set-summary div > span,
 	.set-summary small {
-		margin-top: 0.15rem;
-		color: #7f9288;
-		font-size: 0.72rem;
+		color: #9fb0a7;
+		font-size: 0.75rem;
 	}
-	.status-pill {
-		border-radius: 99px;
-		background: rgba(255, 255, 255, 0.06);
-		padding: 0.35rem 0.55rem;
-		color: #82948b;
-		font-size: 0.58rem;
-		font-weight: 900;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
+	.set-summary div > span {
+		font-weight: 700;
+	}
+	.set-summary strong {
+		font-size: 1.05rem;
+		font-variant-numeric: tabular-nums;
+	}
+	.set-summary .last-time > span {
+		color: #3ee8cf;
+	}
+	.set-summary .no-history {
+		color: #9fb0a7;
+	}
+	.set-feedback {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin: 0.6rem 0 0 2.95rem;
+	}
+	.set-feedback span {
+		border-radius: 0.5rem;
+		background: rgba(255, 255, 255, 0.08);
+		padding: 0.3rem 0.55rem;
+		color: #d3ddd8;
+		font-size: 0.8rem;
+		font-weight: 800;
+	}
+	.set-feedback .comparison-up {
+		background: rgba(200, 255, 61, 0.12);
+		color: #c8ff3d;
+	}
+	.set-feedback .comparison-down {
+		background: rgba(255, 122, 69, 0.12);
+		color: #ff9a70;
+	}
+	.set-feedback .personal-best {
+		background: #c8ff3d;
+		color: #07100c;
 	}
 	.status-active {
 		border-color: rgba(200, 255, 61, 0.45);
@@ -421,13 +516,9 @@
 	}
 	.status-completed {
 		border-color: rgba(62, 232, 207, 0.17);
-		opacity: 0.78;
 	}
-	.status-completed .status-pill {
-		color: #3ee8cf;
-	}
-	.status-skipped {
-		opacity: 0.55;
+	.status-skipped .set-summary {
+		opacity: 0.65;
 	}
 	.actual-form {
 		display: grid;
@@ -511,6 +602,14 @@
 		}
 		.start-card {
 			padding: 1.4rem;
+		}
+	}
+	@media (max-width: 360px) {
+		.set-summary {
+			gap: 0.5rem;
+		}
+		.set-summary strong {
+			font-size: 0.9rem;
 		}
 	}
 </style>
