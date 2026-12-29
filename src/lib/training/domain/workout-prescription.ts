@@ -36,7 +36,9 @@ export type PrescriptionRejection = 'not_found' | 'invalid_transition';
 
 export type PrescriptionDecision<T = object> =
 	| ({ ok: true; prescription: WorkoutPrescription } & T)
-	| { ok: false; code: PrescriptionRejection };
+	| { ok: false; code: PrescriptionRejection }
+	/** The Set Targets are not the ones the command was meant for. */
+	| { ok: false; code: 'conflict'; reason: 'set_targets' };
 
 const rejected = (code: PrescriptionRejection) => ({ ok: false, code }) as const;
 
@@ -149,21 +151,37 @@ export function removeExercise(
 	};
 }
 
+type SetTargetValues = Omit<SetTarget, 'id'>;
+
+export const isSameTarget = (one: SetTargetValues, other: SetTargetValues) =>
+	one.reps === other.reps &&
+	one.weight === other.weight &&
+	one.weightUnit === other.weightUnit &&
+	one.restSeconds === other.restSeconds;
+
+/**
+ * `knownSetCount` is how many Set Targets the Athlete saw. When there is exactly one more and it is
+ * the requested one, the response was lost and this is a retry, which changes nothing.
+ */
 export function addSetTarget(
 	prescription: WorkoutPrescription,
 	facts: TrainingFacts,
 	prescriptionExerciseId: number,
-	target: Omit<SetTarget, 'id'>,
-	setNumber?: number | null
+	target: SetTargetValues,
+	setNumber?: number | null,
+	knownSetCount?: number
 ): PrescriptionDecision<{ exerciseIndex: number; targetIndex: number }> {
 	if (!canEditPrescription(facts)) return rejected('invalid_transition');
 	const exerciseIndex = prescription.exercises.findIndex(({ id }) => id === prescriptionExerciseId);
 	if (exerciseIndex < 0) return rejected('not_found');
-	const { items, index } = insertAt<SetTarget>(
-		prescription.exercises[exerciseIndex].targets,
-		{ ...target, id: null },
-		setNumber
-	);
+	const { targets } = prescription.exercises[exerciseIndex];
+	if (knownSetCount !== undefined && targets.length !== knownSetCount) {
+		const targetIndex = clamp(setNumber ?? targets.length, targets.length) - 1;
+		return targets.length === knownSetCount + 1 && isSameTarget(targets[targetIndex], target)
+			? { ok: true, prescription, exerciseIndex, targetIndex }
+			: { ok: false, code: 'conflict', reason: 'set_targets' };
+	}
+	const { items, index } = insertAt<SetTarget>(targets, { ...target, id: null }, setNumber);
 	return {
 		ok: true,
 		prescription: replaceExercise(prescription, exerciseIndex, items),
@@ -185,7 +203,7 @@ export function updateSetTarget(
 	facts: TrainingFacts,
 	prescriptionExerciseId: number,
 	setTargetId: number,
-	target: Omit<SetTarget, 'id'>,
+	target: SetTargetValues,
 	setNumber: number
 ): PrescriptionDecision {
 	if (!canEditPrescription(facts)) return rejected('invalid_transition');

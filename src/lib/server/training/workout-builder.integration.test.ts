@@ -506,6 +506,60 @@ describe('Workout Builder', () => {
 		}
 	);
 
+	databaseTest(
+		'creates one Workout Prescription and one Set Target however often it is retried',
+		async ({ harness }) => {
+			const athlete = await harness.athlete();
+			const otherAthlete = await harness.athlete();
+			const { id: exerciseId } = await harness.catalogExercise('Builder retry');
+			const creation = {
+				type: 'create_prescription',
+				creationToken: crypto.randomUUID(),
+				name: 'Weak signal',
+				date: '2026-07-14'
+			} as const;
+			const attempts = await Promise.all(
+				[1, 2, 3].map(() => workoutBuilder.execute(athlete.id, creation))
+			);
+			const [created] = attempts;
+			if (!created.ok) throw new Error('Unexpected command outcome.');
+			expect(attempts).toEqual([created, created, created]);
+			const conflict = { ok: false, code: 'conflict', reason: 'creation_token' };
+			expect(await workoutBuilder.execute(athlete.id, { ...creation, name: 'Other name' })).toEqual(
+				conflict
+			);
+			expect(await workoutBuilder.execute(otherAthlete.id, creation)).toEqual(conflict);
+
+			const { prescriptionId } = created;
+			const added = await workoutBuilder.execute(athlete.id, {
+				type: 'add_prescription_exercise',
+				prescriptionId,
+				exerciseId
+			});
+			if (!added.ok) throw new Error('Unexpected command outcome.');
+			const addition = {
+				type: 'add_set_target',
+				prescriptionExerciseId: added.prescriptionExerciseId,
+				knownSetCount: 0,
+				setNumber: 1,
+				reps: 8,
+				weight: 72.5
+			} as const;
+			const [first, second] = await Promise.all(
+				[1, 2].map(() => workoutBuilder.execute(athlete.id, addition))
+			);
+			expect(first).toMatchObject({ ok: true });
+			expect(second).toEqual(first);
+			expect(await workoutBuilder.execute(athlete.id, { ...addition, reps: 9 })).toEqual({
+				ok: false,
+				code: 'conflict',
+				reason: 'set_targets'
+			});
+			const stored = await trainingQueries.get(athlete.id, prescriptionId);
+			expect(stored?.exercises[0].sets).toHaveLength(1);
+		}
+	);
+
 	databaseTest('owns Set Target creation, editing, and deletion', async ({ harness }) => {
 		const athlete = await harness.athlete();
 		const catalogExercise = await harness.catalogExercise('Builder row');

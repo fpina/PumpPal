@@ -215,6 +215,7 @@ export const actions = {
 			invalid: 'Check the set details.',
 			notFound: EXERCISE_NOT_FOUND,
 			invalidTransition: FINISHED,
+			conflict: 'The sets have changed. Add this one if it is still missing.',
 			operational: 'Could not save that set. Please try again.',
 			done: 'Set added.'
 		}

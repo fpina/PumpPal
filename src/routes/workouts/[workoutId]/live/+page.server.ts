@@ -12,6 +12,8 @@ import { error, fail } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
+const ALREADY_RECORDED = 'This set already has a Set Result, so nothing was changed.';
+
 interface TransitionAction<S extends z.ZodObject> {
 	/** The name in the operational log. */
 	operation: string;
@@ -52,7 +54,10 @@ function transitionAction<S extends z.ZodObject>({
 			const outcome = await command(athleteId, workoutId, input.data);
 			if (outcome.ok) return { success: true, message: '' };
 			const status = outcome.code === 'not_found' ? 404 : 409;
-			return fail(status, { success: false, message: messages.rejected });
+			const message = outcome.code === 'already_recorded' ? ALREADY_RECORDED : messages.rejected;
+			// The set is named so that the page can say this next to it.
+			const setId = 'setId' in input.data ? Number(input.data.setId) : null;
+			return fail(status, { success: false, message, setId });
 		} catch (cause) {
 			logOperationalFailure(operation, cause);
 			return fail(500, { success: false, message: messages.operational });
@@ -132,7 +137,7 @@ export const actions = {
 			trainingSessions.recordSetResult(athleteId, workoutId, { setTargetId: setId, ...result }),
 		messages: {
 			invalid: 'Check the actual reps and load.',
-			rejected: 'Activate this Set Target before recording its Set Result.',
+			rejected: 'This Set Target is not active, so its Set Result was not saved.',
 			operational: 'Could not record that Set Result.'
 		}
 	}),

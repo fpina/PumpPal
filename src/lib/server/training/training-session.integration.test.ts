@@ -392,6 +392,7 @@ describe('Training Session lifecycle', () => {
 		});
 		const result = { setTargetId: target.id, reps: 8, weight: null, weightUnit: 'kg' as const };
 		const invalid = { ok: false, code: 'invalid_transition' };
+		const alreadyRecorded = { ok: false, code: 'already_recorded' };
 
 		expect(
 			await trainingSessions.activateSetTarget(athlete.id, prescription.id, target.id)
@@ -431,7 +432,7 @@ describe('Training Session lifecycle', () => {
 		await trainingSessions.recordSetResult(athlete.id, prescription.id, result);
 		expect(
 			await trainingSessions.activateSetTarget(athlete.id, prescription.id, target.id)
-		).toEqual(invalid);
+		).toEqual(alreadyRecorded);
 		const recorded = await trainingQueries.get(athlete.id, prescription.id);
 		expect(await trainingSessions.recordSetResult(athlete.id, prescription.id, result)).toEqual({
 			ok: true,
@@ -440,9 +441,9 @@ describe('Training Session lifecycle', () => {
 		expect(await trainingQueries.get(athlete.id, prescription.id)).toEqual(recorded);
 		expect(
 			await trainingSessions.recordSetResult(athlete.id, prescription.id, { ...result, reps: 9 })
-		).toEqual(invalid);
+		).toEqual(alreadyRecorded);
 		expect(await trainingSessions.skipSetTarget(athlete.id, prescription.id, target.id)).toEqual(
-			invalid
+			alreadyRecorded
 		);
 	});
 

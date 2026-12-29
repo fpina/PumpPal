@@ -138,7 +138,7 @@
 		{#if editable}
 			<ActionForm
 				action="?/addSet"
-				fields={{ workoutExerciseId: entry.id }}
+				fields={{ workoutExerciseId: entry.id, knownSetCount: entry.sets.length }}
 				reset
 				class="mt-5 grid grid-cols-2 items-start gap-3 rounded-xl border border-[#c8ff3d]/10 bg-[#c8ff3d]/[0.025] p-4 lg:grid-cols-6"
 			>

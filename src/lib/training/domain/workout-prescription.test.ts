@@ -82,6 +82,35 @@ describe('ordering', () => {
 	});
 });
 
+describe('adding a Set Target again after a lost response', () => {
+	const add = (
+		value: WorkoutPrescription,
+		reps: number,
+		setNumber: number,
+		knownSetCount: number
+	) => addSetTarget(value, untouched, 10, target(null, reps), setNumber, knownSetCount);
+	const conflict = { ok: false, code: 'conflict', reason: 'set_targets' };
+
+	it.each([1, 2, 4])('changes nothing when it is already there as set %i', (setNumber) => {
+		const added = accept(add(prescription, 5, setNumber, 3));
+		expect(targetIds(added)).toHaveLength(4);
+		expect(add(added, 5, setNumber, 3)).toEqual({
+			ok: true,
+			prescription: added,
+			exerciseIndex: 0,
+			targetIndex: setNumber - 1
+		});
+		expect(targetIds(accept(add(added, 5, setNumber, 4)))).toHaveLength(5);
+	});
+
+	it('refuses to guess when the sets are not the ones the Athlete saw', () => {
+		const added = accept(add(prescription, 5, 4, 3));
+		expect(add(added, 6, 4, 3)).toEqual(conflict);
+		expect(add(added, 5, 4, 2)).toEqual(conflict);
+		expect(add(prescription, 5, 5, 4)).toEqual(conflict);
+	});
+});
+
 describe('history', () => {
 	it('keeps a performed Set Target while the rest stays editable', () => {
 		expect(updateSetTarget(prescription, performedFirst, 10, 100, target(null), 1)).toEqual(

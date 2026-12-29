@@ -116,6 +116,15 @@ describe('Set Progress', () => {
 		expect(skipSetTarget(session, 1).ok).toBe(canSkip);
 	});
 
+	it('says that a Set Result is already there instead of replacing it', () => {
+		const completed = withFirstSet('completed');
+		const recorded = { ok: false, code: 'already_recorded' };
+		const other = { ...performed, reps: performed.reps + 1 };
+		expect(recordSetResult(completed, 1, other, START)).toEqual(recorded);
+		expect(activateSetTarget(completed, 1, START)).toEqual(recorded);
+		expect(skipSetTarget(completed, 1)).toEqual(recorded);
+	});
+
 	it('keeps at most one Set Target active', () => {
 		const second = accept(activateSetTarget(withFirstSet('active'), 2, START));
 		expect(stateOf(second, 1)).toBe('planned');

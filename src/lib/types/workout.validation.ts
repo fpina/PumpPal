@@ -8,7 +8,7 @@ function isValidCalendarDate(value: string) {
 	);
 }
 
-export const createWorkoutSchema = z.object({
+const workoutDetails = z.object({
 	name: z.string().trim().max(255, 'Name must be 255 characters or fewer.').optional(),
 	date: z
 		.string()
@@ -19,7 +19,11 @@ export const createWorkoutSchema = z.object({
 	notes: z.string().trim().max(2000, 'Notes must be 2,000 characters or fewer.').optional()
 });
 
-export const updateWorkoutSchema = createWorkoutSchema.extend({
+export const createWorkoutSchema = workoutDetails.extend({
+	creationToken: z.string().uuid('Reload the page, then try again.')
+});
+
+export const updateWorkoutSchema = workoutDetails.extend({
 	workoutId: z.coerce.number().int().positive('Workout Prescription is required.')
 });
 
@@ -66,7 +70,7 @@ export const createExerciseSchema = z.object({
 	order: position
 });
 
-export const addSetSchema = z.object({
+const setTarget = z.object({
 	workoutExerciseId: z.coerce.number().int().positive('Prescription Exercise is required.'),
 	setNumber: z.coerce.number().int().positive('Set number must be positive.'),
 	reps,
@@ -75,14 +79,18 @@ export const addSetSchema = z.object({
 	restTimeSeconds: rest
 });
 
-export const workingTargetSchema = addSetSchema
+export const addSetSchema = setTarget.extend({
+	knownSetCount: z.coerce.number().int().min(0)
+});
+
+export const workingTargetSchema = setTarget
 	.pick({ workoutExerciseId: true, weight: true, weightUnit: true })
 	.extend({
 		reps: reps.min(1, 'Aim for at least one rep.'),
 		setCount: z.coerce.number().int().min(1).max(20)
 	});
 
-export const updateSetSchema = addSetSchema.extend({
+export const updateSetSchema = setTarget.extend({
 	setId: z.coerce.number().int().positive('Set is required.')
 });
 
@@ -104,7 +112,7 @@ export const workoutMutationSchema = z.object({
 
 export const repeatWorkoutSchema = workoutMutationSchema.extend({
 	repeatToken: z.string().uuid('Repeat request is invalid.'),
-	date: createWorkoutSchema.shape.date
+	date: workoutDetails.shape.date
 });
 
 export const liveSetSchema = setMutationSchema.extend({

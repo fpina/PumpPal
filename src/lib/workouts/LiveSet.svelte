@@ -16,9 +16,11 @@
 		history: SetPreviousPerformance | undefined;
 		/** The set to do now, which gets the prominent button. */
 		isNext?: boolean;
+		/** Why the last submission for this set was refused, when its form is gone. */
+		problem?: string;
 	}
 
-	let { target, history, isNext = false }: Props = $props();
+	let { target, history, isNext = false, problem }: Props = $props();
 
 	const personalBestLabels: Record<PersonalBestKind, string> = {
 		load: 'New best load',
@@ -99,6 +101,8 @@
 			{/if}
 		</div>
 	{/if}
+
+	{#if problem}<p class="field-error" role="alert">{problem}</p>{/if}
 
 	{#if target.capabilities.canComplete}
 		{#if previous && !matchesPrevious}

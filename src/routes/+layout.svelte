@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { rememberTimeZone } from '$lib/workout-date';
+	import StaleNotice from '$lib/workouts/StaleNotice.svelte';
 	import { onMount } from 'svelte';
 	import '../app.css';
 
@@ -90,3 +91,5 @@
 <main class="app-container py-8 sm:py-12">
 	{@render children()}
 </main>
+
+<StaleNotice />

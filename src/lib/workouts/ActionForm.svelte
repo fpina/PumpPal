@@ -11,9 +11,9 @@
 
 <script lang="ts">
 	import { applyAction, enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
 	import type { ActionResult } from '@sveltejs/kit';
 	import type { Snippet } from 'svelte';
+	import { refreshPage } from './refresh.svelte';
 
 	interface Props {
 		action: string;
@@ -40,6 +40,9 @@
 
 	const PATIENCE_MS = 15_000;
 	const UNREACHABLE = 'PumpPal could not be reached. Check your connection, then try again.';
+	const NOT_LEAVING =
+		'This is saved, but the next page is not loading. Check your connection, then try again.';
+	const OUTDATED = 'This page could not refresh, so it may be out of date.';
 
 	let form: HTMLFormElement | null;
 	let pending = $state(false);
@@ -52,7 +55,12 @@
 		form?.requestSubmit();
 	}
 
-	async function settle(result: ActionResult, update: (options: { reset: boolean }) => unknown) {
+	type Update = (options: { reset: false; invalidateAll: false }) => Promise<void>;
+
+	async function settle(result: ActionResult, update: Update) {
+		/** Hands the answer to the page, unless the Athlete has left it. */
+		const tellPage = () => update({ reset: false, invalidateAll: false });
+
 		// SvelteKit would replace the page with an error page, and with it everything that was typed.
 		if (result.type === 'error') {
 			error = result.status ? 'Something went wrong. Please try again.' : UNREACHABLE;
@@ -64,14 +72,25 @@
 			await applyAction({ type: 'failure', status: result.status });
 			if (result.status !== 404 && result.status !== 409) return;
 			// The page shows something that is no longer true, often because of another tab or device.
-			await invalidateAll();
+			await refreshPage(OUTDATED);
 			// This form may have gone with it. Then the page has to say why.
-			if (!form) await applyAction(result);
+			if (!form) await tellPage();
 			return;
 		}
 		rejection = null;
-		await update({ reset });
-		if (result.type === 'success') onsuccess?.();
+		if (result.type === 'redirect') {
+			const slow = setTimeout(() => {
+				pending = false;
+				error = NOT_LEAVING;
+			}, PATIENCE_MS);
+			await tellPage();
+			clearTimeout(slow);
+			return;
+		}
+		if (reset) form?.reset();
+		await refreshPage(`Your change is saved. ${OUTDATED}`);
+		await tellPage();
+		onsuccess?.();
 	}
 </script>
 

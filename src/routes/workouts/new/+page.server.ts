@@ -3,10 +3,12 @@ import { workoutBuilder } from '$lib/server/training';
 import { requireAthleteId } from '$lib/server/workout-route';
 import { createWorkoutSchema } from '$lib/types/workout.validation';
 import { fail, redirect } from '@sveltejs/kit';
+import { randomUUID } from 'node:crypto';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => {
 	requireAthleteId(locals);
+	return { creationToken: randomUUID() };
 };
 
 export const actions: Actions = {
@@ -37,7 +39,12 @@ export const actions: Actions = {
 				...result.data
 			});
 			if (!outcome.ok) {
-				throw new Error('Workout Builder rejected a validated creation command.');
+				return fail(409, {
+					success: false,
+					message: 'This workout was already saved with other details. Find it in your workouts.',
+					errors: { date: undefined, name: undefined, notes: undefined },
+					values
+				});
 			}
 			workoutId = outcome.prescriptionId;
 		} catch (cause) {

@@ -4,7 +4,7 @@
 	import ActionForm from '$lib/workouts/ActionForm.svelte';
 	import { onMount } from 'svelte';
 
-	let { form } = $props();
+	let { data, form } = $props();
 	let localToday = $state('');
 
 	onMount(() => {
@@ -27,7 +27,11 @@
 
 			{#if form?.message}<p class="status-message mt-5">{form.message}</p>{/if}
 
-			<ActionForm action="?/create" class="mt-7 space-y-5">
+			<ActionForm
+				action="?/create"
+				fields={{ creationToken: data.creationToken }}
+				class="mt-7 space-y-5"
+			>
 				{#snippet children({ rejection })}
 					{@const errors = rejection?.errors ?? form?.errors}
 					{@const values = rejection?.values ?? form?.values}

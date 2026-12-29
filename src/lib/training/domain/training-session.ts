@@ -38,7 +38,8 @@ export interface TrainingSession {
 	readonly sets: readonly SetProgress[];
 }
 
-export type SessionRejection = 'not_found' | 'invalid_transition';
+/** `already_recorded`: the Set Target has a Set Result, which nothing here may replace. */
+export type SessionRejection = 'not_found' | 'invalid_transition' | 'already_recorded';
 
 export type SessionDecision<T extends string> =
 	| { ok: true; transition: T; session: TrainingSession }
@@ -138,7 +139,7 @@ export function activateSetTarget(
 ): SessionDecision<'activated'> {
 	const found = findSet(session, setTargetId);
 	if (!found.ok) return found;
-	if (found.progress.state === 'completed') return rejected('invalid_transition');
+	if (found.progress.state === 'completed') return rejected('already_recorded');
 	if (found.progress.state === 'active') return accepted('activated', session);
 	return accepted('activated', {
 		...session,
@@ -163,6 +164,7 @@ export function recordSetResult(
 	if (progress.result && isSamePerformance(progress.result, performance)) {
 		return accepted('completed', session);
 	}
+	if (progress.state === 'completed') return rejected('already_recorded');
 	if (progress.state !== 'active') return rejected('invalid_transition');
 	return accepted('completed', {
 		...session,
@@ -182,7 +184,7 @@ export function skipSetTarget(
 	const found = findSet(session, setTargetId);
 	if (!found.ok) return found;
 	const { state } = found.progress;
-	if (state === 'completed') return rejected('invalid_transition');
+	if (state === 'completed') return rejected('already_recorded');
 	if (state === 'skipped') return accepted('skipped', session);
 	return accepted('skipped', {
 		...session,

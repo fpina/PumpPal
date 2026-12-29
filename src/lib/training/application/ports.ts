@@ -1,7 +1,11 @@
 import type { AthleteId } from '../domain/athlete-id';
 import type { CustomExercise } from '../domain/exercise-catalog';
 import type { TrainingSession } from '../domain/training-session';
-import type { TrainingFacts, WorkoutPrescription } from '../domain/workout-prescription';
+import type {
+	PrescriptionDetails,
+	TrainingFacts,
+	WorkoutPrescription
+} from '../domain/workout-prescription';
 
 export type Clock = () => Date;
 
@@ -17,24 +21,28 @@ export interface StoredPrescription {
 	facts: TrainingFacts;
 }
 
-export interface RepeatRequest {
-	repeatToken: string;
-	repeatedFromId: number;
+/** Identifies one creation, so that a retry finds what an earlier attempt stored. */
+export interface CreationRequest {
+	token: string;
+	/** Null when it was not repeated from another Workout Prescription. */
+	repeatedFromId: number | null;
+}
+
+export interface CreatedPrescription extends PrescriptionDetails {
+	id: number;
+	repeatedFromId: number | null;
 }
 
 export interface WorkoutPrescriptionStore {
 	/** Returns null when nothing matches or another Athlete owns it. Locked until the work ends. */
 	lock(athleteId: AthleteId, locator: PrescriptionLocator): Promise<StoredPrescription | null>;
-	/** Returns null when the repeat token has already been used. */
+	/** Returns null when the token of the request has already been used. */
 	add(
 		athleteId: AthleteId,
 		prescription: WorkoutPrescription,
-		repeat?: RepeatRequest
+		request?: CreationRequest
 	): Promise<number | null>;
-	findRepeat(
-		athleteId: AthleteId,
-		repeatToken: string
-	): Promise<{ id: number; date: string; repeatedFromId: number | null } | null>;
+	findCreated(athleteId: AthleteId, token: string): Promise<CreatedPrescription | null>;
 	/** Returns the prescription with ids for everything that was new. */
 	save(stored: StoredPrescription, next: WorkoutPrescription): Promise<WorkoutPrescription>;
 	remove(stored: StoredPrescription): Promise<void>;

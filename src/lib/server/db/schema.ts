@@ -110,6 +110,7 @@ export const workoutPrescription = pgTable(
 		name: varchar('name', { length: 255 }),
 		date: date('date', { mode: 'string' }).notNull(),
 		notes: text('notes'),
+		// Identifies one creation, whether or not it repeats another prescription.
 		repeatToken: text('repeat_token'),
 		repeatedFromId: integer('repeated_from_id').references(
 			(): AnyPgColumn => workoutPrescription.id,

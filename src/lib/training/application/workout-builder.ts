@@ -33,7 +33,10 @@ interface PrescriptionValues {
 
 /** Everything a Workout Builder can be asked to do, by command name. */
 interface Commands {
-	create_prescription: PrescriptionValues;
+	create_prescription: {
+		/** The same for every attempt to create one Workout Prescription. */
+		creationToken?: string;
+	} & PrescriptionValues;
 	update_prescription: { prescriptionId: number } & PrescriptionValues;
 	delete_prescription: { prescriptionId: number };
 	repeat_prescription: { prescriptionId: number; repeatToken: string; date: string };
@@ -52,7 +55,11 @@ interface Commands {
 	};
 	move_prescription_exercise: { prescriptionExerciseId: number; order: number };
 	remove_prescription_exercise: { prescriptionExerciseId: number };
-	add_set_target: { prescriptionExerciseId: number } & SetTargetValues;
+	add_set_target: {
+		prescriptionExerciseId: number;
+		/** How many Set Targets the Athlete saw, which makes a retry safe. */
+		knownSetCount?: number;
+	} & SetTargetValues;
 	update_set_target: { prescriptionExerciseId: number; setTargetId: number } & SetTargetValues;
 	delete_set_target: { setTargetId: number };
 	set_working_target: {
@@ -79,7 +86,11 @@ export type WorkoutBuilderCommand<T extends CommandType = CommandType> = {
 
 export type WorkoutBuilderRejection =
 	| { ok: false; code: 'not_found' | 'invalid_transition' }
-	| { ok: false; code: 'conflict'; reason: 'custom_exercise_name' | 'repeat_token' };
+	| {
+			ok: false;
+			code: 'conflict';
+			reason: 'custom_exercise_name' | 'creation_token' | 'repeat_token' | 'set_targets';
+	  };
 
 export type WorkoutBuilderOutcome<T extends CommandType = CommandType> =
 	| {
@@ -133,11 +144,25 @@ async function edit<T extends object>(
 
 const handlers: Handlers = {
 	async create_prescription({ prescriptions }, athleteId, command) {
-		const prescriptionId = await prescriptions.add(athleteId, {
-			...details(command),
-			exercises: []
-		});
-		return { ok: true, command: 'create_prescription', prescriptionId: storedId(prescriptionId) };
+		const { creationToken } = command;
+		const wanted = details(command);
+		const created = await prescriptions.add(
+			athleteId,
+			{ ...wanted, exercises: [] },
+			creationToken ? { token: creationToken, repeatedFromId: null } : undefined
+		);
+		if (created !== null) {
+			return { ok: true, command: 'create_prescription', prescriptionId: created };
+		}
+
+		const existing = creationToken && (await prescriptions.findCreated(athleteId, creationToken));
+		return existing &&
+			existing.repeatedFromId === null &&
+			existing.name === wanted.name &&
+			existing.date === wanted.date &&
+			existing.notes === wanted.notes
+			? { ok: true, command: 'create_prescription', prescriptionId: existing.id }
+			: { ok: false, code: 'conflict', reason: 'creation_token' };
 	},
 
 	async update_prescription(stores, athleteId, command) {
@@ -162,13 +187,13 @@ const handlers: Handlers = {
 		const created = await prescriptions.add(
 			athleteId,
 			repeatPrescription(source.prescription, date),
-			{ repeatToken, repeatedFromId: prescriptionId }
+			{ token: repeatToken, repeatedFromId: prescriptionId }
 		);
 		if (created !== null) {
 			return { ok: true, command: 'repeat_prescription', prescriptionId: created };
 		}
 
-		const existing = await prescriptions.findRepeat(athleteId, repeatToken);
+		const existing = await prescriptions.findCreated(athleteId, repeatToken);
 		return existing?.repeatedFromId === prescriptionId && existing.date === date
 			? { ok: true, command: 'repeat_prescription', prescriptionId: existing.id }
 			: { ok: false, code: 'conflict', reason: 'repeat_token' };
@@ -237,13 +262,20 @@ const handlers: Handlers = {
 	},
 
 	async add_set_target(stores, athleteId, command) {
-		const { prescriptionExerciseId, setNumber } = command;
+		const { prescriptionExerciseId, setNumber, knownSetCount } = command;
 		const edited = await edit(
 			stores,
 			athleteId,
 			{ prescriptionExerciseId },
 			(prescription, facts) =>
-				addSetTarget(prescription, facts, prescriptionExerciseId, target(command), setNumber)
+				addSetTarget(
+					prescription,
+					facts,
+					prescriptionExerciseId,
+					target(command),
+					setNumber,
+					knownSetCount
+				)
 		);
 		if (!edited.ok) return edited;
 		const { targets } = edited.saved.exercises[edited.exerciseIndex];

@@ -36,6 +36,13 @@
 			canActivate: target.capabilities.canActivate
 		};
 	});
+	/** The set that the last submission was about, when it is still here to say so. */
+	const rejectedSetId = $derived.by(() => {
+		const setId = form && 'setId' in form ? form.setId : null;
+		const isShown =
+			workout.lifecycle === 'active' && sets.some(({ target }) => target.id === setId);
+		return isShown ? setId : null;
+	});
 	const finishConsequence = $derived(
 		(openCount > 0
 			? `${openCount} ${openCount === 1 ? 'set has' : 'sets have'} no result yet. `
@@ -67,7 +74,9 @@
 
 	<RestTimer {clock} {upNext} />
 
-	{#if form?.message}<p class="status-message" role="alert">{form.message}</p>{/if}
+	{#if form?.message && !rejectedSetId}
+		<p class="status-message" role="alert">{form.message}</p>
+	{/if}
 
 	{#if workout.capabilities.canStart}
 		<section class="start-card surface sport-stripe">
@@ -122,6 +131,7 @@
 								{target}
 								history={data.performance?.sets[target.id]}
 								isNext={target.id === upNext?.setTargetId}
+								problem={target.id === rejectedSetId ? form?.message : undefined}
 							/>
 						{/each}
 					</div>

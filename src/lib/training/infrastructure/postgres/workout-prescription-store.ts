@@ -6,7 +6,11 @@ import {
 } from '$lib/server/db/schema';
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { AthleteId } from '../../domain/athlete-id';
-import type { SetTarget, WorkoutPrescription } from '../../domain/workout-prescription';
+import {
+	isSameTarget,
+	type SetTarget,
+	type WorkoutPrescription
+} from '../../domain/workout-prescription';
 import type { PrescriptionLocator, WorkoutPrescriptionStore } from '../../application/ports';
 import type { Transaction } from './database';
 import { readTrainingGraph } from './graph';
@@ -68,12 +72,6 @@ function orderTable(entries: { id: number; order: number }[]): SQL {
 	)}) as "next" ("id", "order")`;
 }
 
-const sameTarget = (one: SetTarget, other: SetTarget) =>
-	one.reps === other.reps &&
-	one.weight === other.weight &&
-	one.weightUnit === other.weightUnit &&
-	one.restSeconds === other.restSeconds;
-
 export function workoutPrescriptionStore(tx: Transaction): WorkoutPrescriptionStore {
 	return {
 		async lock(athleteId, locator) {
@@ -85,11 +83,18 @@ export function workoutPrescriptionStore(tx: Transaction): WorkoutPrescriptionSt
 			return { id, prescription: toPrescription(row), facts: toFacts(row.session) };
 		},
 
-		async add(athleteId, prescription, repeat) {
+		async add(athleteId, prescription, request) {
 			const { name, date, notes, exercises } = prescription;
 			const [created] = await tx
 				.insert(workoutPrescription)
-				.values({ athleteId, name, date, notes, ...repeat })
+				.values({
+					athleteId,
+					name,
+					date,
+					notes,
+					repeatToken: request?.token,
+					repeatedFromId: request?.repeatedFromId
+				})
 				.onConflictDoNothing({ target: workoutPrescription.repeatToken })
 				.returning({ id: workoutPrescription.id });
 			if (!created) return null;
@@ -116,17 +121,19 @@ export function workoutPrescriptionStore(tx: Transaction): WorkoutPrescriptionSt
 			return created.id;
 		},
 
-		async findRepeat(athleteId, repeatToken) {
+		async findCreated(athleteId, token) {
 			const [existing] = await tx
 				.select({
 					id: workoutPrescription.id,
+					name: workoutPrescription.name,
 					date: workoutPrescription.date,
+					notes: workoutPrescription.notes,
 					repeatedFromId: workoutPrescription.repeatedFromId
 				})
 				.from(workoutPrescription)
 				.where(
 					and(
-						eq(workoutPrescription.repeatToken, repeatToken),
+						eq(workoutPrescription.repeatToken, token),
 						eq(workoutPrescription.athleteId, athleteId)
 					)
 				);
@@ -226,7 +233,7 @@ async function saveTargets(
 			const stored = before.get(target.id);
 			if (target.id === null) {
 				added.push(targetValues(exerciseId, target, index));
-			} else if (stored && !sameTarget(stored.target, target)) {
+			} else if (stored && !isSameTarget(stored.target, target)) {
 				await tx
 					.update(setTarget)
 					.set(targetValues(exerciseId, target, index))

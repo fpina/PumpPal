@@ -15,6 +15,7 @@ import { actions } from '../../routes/workouts/[workoutId]/+page.server';
 function addSetRequest() {
 	const formData = new FormData();
 	formData.set('workoutExerciseId', '1');
+	formData.set('knownSetCount', '0');
 	formData.set('setNumber', '1');
 	formData.set('reps', '8');
 	formData.set('weight', '');
@@ -51,6 +52,7 @@ describe('workout detail actions', () => {
 	it('returns what was typed and the error of each field', async () => {
 		const formData = new FormData();
 		formData.set('workoutExerciseId', '1');
+		formData.set('knownSetCount', '0');
 		formData.set('setNumber', '1');
 		formData.set('reps', '-3');
 		formData.set('weightUnit', 'lb');
