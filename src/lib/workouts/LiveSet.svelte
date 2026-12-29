@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import type { SetPreviousPerformance, SetView } from '$lib/training/application/read-models';
 	import {
 		formatConvertedLoad,
@@ -9,14 +8,17 @@
 		type WeightUnit
 	} from '$lib/training/domain/set-performance';
 	import { untrack } from 'svelte';
+	import ActionForm from './ActionForm.svelte';
 
 	interface Props {
 		target: SetView;
 		/** Undefined when past results could not be loaded. */
 		history: SetPreviousPerformance | undefined;
+		/** The set to do now, which gets the prominent button. */
+		isNext?: boolean;
 	}
 
-	let { target, history }: Props = $props();
+	let { target, history, isNext = false }: Props = $props();
 
 	const personalBestLabels: Record<PersonalBestKind, string> = {
 		load: 'New best load',
@@ -43,6 +45,15 @@
 		);
 	});
 
+	let element: HTMLElement;
+	let wasActive = untrack(() => target.state === 'active');
+	$effect(() => {
+		const isActive = target.state === 'active';
+		// A set can be started from the rest card, far away from where it is recorded.
+		if (isActive && !wasActive) element.scrollIntoView?.({ block: 'nearest' });
+		wasActive = isActive;
+	});
+
 	function asInput({ reps, weight, weightUnit }: SetPerformance): {
 		reps: number | null;
 		weight: number | null;
@@ -52,7 +63,7 @@
 	}
 </script>
 
-<article class={`live-set status-${target.state}`}>
+<article class={`live-set status-${target.state}`} bind:this={element}>
 	<div class="set-summary">
 		<span class="set-number">{target.setNumber}<span class="sr-only">, {target.state}</span></span>
 		<div class="last-time">
@@ -72,7 +83,7 @@
 			{:else}
 				<span>Set Target</span>
 				<strong>{targetText}</strong>
-				<small>{target.restSeconds ?? 0}s rest</small>
+				<small>{target.restSeconds ? `${target.restSeconds}s rest` : 'No rest'}</small>
 			{/if}
 		</div>
 	</div>
@@ -95,15 +106,7 @@
 				>Use last time: {formatSetPerformance(previous)}</button
 			>
 		{/if}
-		<form
-			method="POST"
-			action="?/recordSetResult"
-			use:enhance={() =>
-				({ update }) =>
-					update({ reset: false })}
-			class="actual-form"
-		>
-			<input type="hidden" name="setId" value={target.id} />
+		<ActionForm action="?/recordSetResult" fields={{ setId: target.id }} class="actual-form">
 			<label
 				>Reps<input
 					name="reps"
@@ -132,24 +135,22 @@
 				></label
 			>
 			<button type="submit" class="button-primary">Record Set Result</button>
-		</form>
+		</ActionForm>
 	{/if}
 
 	{#if target.capabilities.canActivate || target.capabilities.canSkip}
 		<div class="set-actions">
 			{#if target.capabilities.canActivate}
-				<form method="POST" action="?/activateSetTarget" use:enhance>
-					<input type="hidden" name="setId" value={target.id} />
-					<button type="submit" class="button-primary"
+				<ActionForm action="?/activateSetTarget" fields={{ setId: target.id }}>
+					<button type="submit" class={['activate', isNext ? 'button-primary' : 'button-secondary']}
 						>{target.state === 'skipped' ? 'Restore & start' : 'Activate Set Target'}</button
 					>
-				</form>
+				</ActionForm>
 			{/if}
 			{#if target.capabilities.canSkip}
-				<form method="POST" action="?/skipSetTarget" use:enhance>
-					<input type="hidden" name="setId" value={target.id} />
+				<ActionForm action="?/skipSetTarget" fields={{ setId: target.id }}>
 					<button type="submit" class="button-ghost">Skip Set Target</button>
-				</form>
+				</ActionForm>
 			{/if}
 		</div>
 	{/if}
@@ -157,6 +158,8 @@
 
 <style>
 	.live-set {
+		/* Room for the site header with the rest card, and for the finish button. */
+		scroll-margin: 11.5rem 0 6rem;
 		border: 1px solid rgba(255, 255, 255, 0.07);
 		border-radius: 1rem;
 		background: rgba(255, 255, 255, 0.025);
@@ -238,21 +241,21 @@
 	.status-skipped .set-summary {
 		opacity: 0.65;
 	}
-	.actual-form {
+	.live-set :global(.actual-form) {
 		display: grid;
 		grid-template-columns: 1fr 1fr 0.7fr;
 		gap: 0.55rem;
 		margin-top: 0.9rem;
 	}
-	.actual-form label {
+	:global(.actual-form) label {
 		color: #9aaca3;
 		font-size: 0.62rem;
 		font-weight: 850;
 		letter-spacing: 0.07em;
 		text-transform: uppercase;
 	}
-	.actual-form input,
-	.actual-form select {
+	:global(.actual-form) input,
+	:global(.actual-form) select {
 		width: 100%;
 		min-height: 2.8rem;
 		margin-top: 0.35rem;
@@ -266,7 +269,7 @@
 		font-weight: 750;
 		letter-spacing: normal;
 	}
-	.actual-form button {
+	:global(.actual-form) button {
 		grid-column: 1/-1;
 		min-height: 3.4rem;
 	}
@@ -276,7 +279,7 @@
 		gap: 0.5rem;
 		margin-top: 0.8rem;
 	}
-	.set-actions form:first-child button {
+	.activate {
 		width: 100%;
 	}
 	.use-previous {
@@ -291,10 +294,10 @@
 		font-weight: 800;
 	}
 	@media (max-width: 540px) {
-		.actual-form {
+		.live-set :global(.actual-form) {
 			grid-template-columns: 1fr 1fr;
 		}
-		.actual-form label:last-of-type {
+		:global(.actual-form) label:last-of-type {
 			grid-column: 1/-1;
 		}
 		.set-actions button {

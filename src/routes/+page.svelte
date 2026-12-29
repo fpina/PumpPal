@@ -4,16 +4,15 @@
 
 	let { data } = $props();
 
-	const active = $derived(data.workouts.filter(({ lifecycle }) => lifecycle === 'active'));
 	const lifecycleLabels = { planned: 'Planned', active: 'In progress', finished: 'Finished' };
 </script>
 
 <svelte:head><title>Your training · PumpPal</title></svelte:head>
 
 <div class="space-y-10">
-	{#if active.length > 0}
+	{#if data.active.length > 0}
 		<section aria-label="Training in progress" class="grid gap-3">
-			{#each active as workout (workout.id)}
+			{#each data.active as workout (workout.id)}
 				<a
 					href={resolve('/workouts/[workoutId]/live', { workoutId: String(workout.id) })}
 					class="flex items-center justify-between gap-4 rounded-2xl border border-[#c8ff3d]/45 bg-[#c8ff3d]/8 px-5 py-4 text-white no-underline hover:bg-[#c8ff3d]/14"
@@ -41,7 +40,7 @@
 				</p>
 			</div>
 			<div class="flex flex-wrap items-end gap-7">
-				<div class="metric"><strong>{data.workouts.length}</strong><span>Workouts</span></div>
+				<div class="metric"><strong>{data.total}</strong><span>Workouts</span></div>
 				<a href={resolve('/workouts/new')} class="button-primary">
 					<svg
 						viewBox="0 0 24 24"
@@ -116,6 +115,17 @@
 					</li>
 				{/each}
 			</ul>
+			{#if data.workouts.length < data.total}
+				<div class="mt-7 text-center">
+					<a
+						href={resolve('/') + `?pages=${data.pages + 1}`}
+						class="button-secondary"
+						data-sveltekit-noscroll
+						data-sveltekit-keepfocus
+						data-sveltekit-replacestate>Show older workouts</a
+					>
+				</div>
+			{/if}
 		{:else}
 			<div class="surface flex flex-col items-center px-6 py-14 text-center">
 				<span class="grid size-16 place-items-center rounded-2xl bg-[#c8ff3d]/8 text-[#c8ff3d]"

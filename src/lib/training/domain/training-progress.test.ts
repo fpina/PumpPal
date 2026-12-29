@@ -114,7 +114,9 @@ describe('volume bars', () => {
 		[52, 4, 14],
 		[207, 4, 52],
 		[208, 13, 17],
-		[2600, 52, 51]
+		[2600, 52, 51],
+		[2704, 104, 27],
+		[93_600, 1820, 52]
 	])('covers history from %i weeks ago with %i weeks per bar', (weeks, weeksPerBar, count) => {
 		const progress = trainingProgress([weeksAgo(weeks)], 'all-time', TODAY);
 		expect(progress.weeksPerBar).toBe(weeksPerBar);

@@ -1,10 +1,9 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import type { ExerciseView } from '$lib/training/application/read-models';
 	import type { SetPerformance } from '$lib/training/domain/set-performance';
 	import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
+	import ActionForm from './ActionForm.svelte';
 	import ConfirmForm from './ConfirmForm.svelte';
-	import { rejectionOf, type FormFeedback } from './form-feedback';
 	import SetTargetEditor from './SetTargetEditor.svelte';
 	import SetTargetFields from './SetTargetFields.svelte';
 	import SuggestedTarget from './SuggestedTarget.svelte';
@@ -16,10 +15,9 @@
 		editable: boolean;
 		/** Absent once the Training Session has started. */
 		suggestion?: TargetSuggestion;
-		feedback: FormFeedback;
 	}
 
-	let { entry, isLast, editable, suggestion, feedback }: Props = $props();
+	let { entry, isLast, editable, suggestion }: Props = $props();
 	const headingId = $props.id();
 
 	const stateLabels = {
@@ -29,13 +27,6 @@
 		skipped: 'Skipped'
 	};
 
-	const rejection = $derived(
-		rejectionOf(
-			feedback,
-			'addSet',
-			({ workoutExerciseId }) => workoutExerciseId === String(entry.id)
-		)
-	);
 	/** Most sets repeat the one before, so the next one starts from it. */
 	const nextTarget = $derived.by(() => {
 		const last = entry.sets.at(-1);
@@ -75,8 +66,11 @@
 				>
 			{/if}
 			{#if editable}
-				<form method="POST" action="?/moveExercise" use:enhance class="flex gap-1">
-					<input type="hidden" name="workoutExerciseId" value={entry.id} />
+				<ActionForm
+					action="?/moveExercise"
+					fields={{ workoutExerciseId: entry.id }}
+					class="flex flex-wrap gap-1"
+				>
 					<button
 						type="submit"
 						name="order"
@@ -93,7 +87,7 @@
 						class="move"
 						aria-label={`Move ${entry.exercise.name} down`}>↓</button
 					>
-				</form>
+				</ActionForm>
 			{/if}
 			{#if entry.capabilities.canRemove}
 				<ConfirmForm
@@ -112,43 +106,29 @@
 
 	<div class="p-5 sm:p-7">
 		{#if editable && suggestion}
-			<SuggestedTarget {entry} {suggestion} {feedback} />
+			<SuggestedTarget {entry} {suggestion} />
 		{/if}
 		{#if entry.sets.length > 0}
-			<div class="overflow-x-auto rounded-xl border border-white/6">
-				<table>
-					<thead>
-						<tr>
-							<th>Set</th><th>Set Target</th><th>Set Result</th><th>Rest</th><th>Status</th>
-							<th>Actions</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each entry.sets as target (target.id)}
-							<tr>
-								<td class="font-black text-[#c8ff3d]">#{target.setNumber}</td>
-								<td class="font-bold text-white">Set Target: {describe(target)}</td>
-								<td class="text-[#b1c0b8]"
-									>Set Result: {target.result ? describe(target.result) : '—'}</td
-								>
-								<td class="text-[#8da097]">{target.restSeconds ? `${target.restSeconds}s` : '—'}</td
-								>
-								<td><span class={`state ${target.state}`}>{stateLabels[target.state]}</span></td>
-								<td>
-									{#if target.capabilities.canEdit}
-										<SetTargetEditor
-											{target}
-											prescriptionExerciseId={entry.id}
-											exerciseName={entry.exercise.name}
-											{feedback}
-										/>
-									{:else}<span class="text-xs text-[#8da097]">Locked</span>{/if}
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
+			<ol class="sets">
+				{#each entry.sets as target (target.id)}
+					<li>
+						<span class="number"><span class="sr-only">Set </span>{target.setNumber}</span>
+						<p class="target">Set Target: {describe(target)}</p>
+						<p class="result">Set Result: {target.result ? describe(target.result) : '—'}</p>
+						<p class="rest">{target.restSeconds ? `${target.restSeconds}s rest` : 'No rest'}</p>
+						<span class={`state ${target.state}`}>{stateLabels[target.state]}</span>
+						<div class="edit">
+							{#if target.capabilities.canEdit}
+								<SetTargetEditor
+									{target}
+									prescriptionExerciseId={entry.id}
+									exerciseName={entry.exercise.name}
+								/>
+							{:else}<span class="text-xs text-[#8da097]">Locked</span>{/if}
+						</div>
+					</li>
+				{/each}
+			</ol>
 		{:else}
 			<p class="surface-soft m-0 p-4 text-center text-sm text-[#8da097]">
 				No sets logged. Make the first one count.
@@ -156,19 +136,23 @@
 		{/if}
 
 		{#if editable}
-			<form
-				method="POST"
+			<ActionForm
 				action="?/addSet"
-				use:enhance
+				fields={{ workoutExerciseId: entry.id }}
+				reset
 				class="mt-5 grid grid-cols-2 items-start gap-3 rounded-xl border border-[#c8ff3d]/10 bg-[#c8ff3d]/[0.025] p-4 lg:grid-cols-6"
 			>
-				<input type="hidden" name="workoutExerciseId" value={entry.id} />
-				<!-- A new set brings fresh fields: `enhance` resets a form to what it first rendered. -->
-				{#key entry.sets.length}
-					<SetTargetFields values={rejection?.values ?? nextTarget} errors={rejection?.errors} />
-				{/key}
-				<button type="submit" class="button-primary !min-h-11 self-end !py-2">Add set</button>
-			</form>
+				{#snippet children({ rejection })}
+					<!-- A new set brings fresh fields, because a reset goes back to what was first rendered. -->
+					{#key entry.sets.length}
+						<SetTargetFields
+							values={{ ...nextTarget, ...rejection?.values, setNumber: nextTarget.setNumber }}
+							errors={rejection?.errors}
+						/>
+					{/key}
+					<button type="submit" class="button-primary !min-h-11 self-end !py-2">Add set</button>
+				{/snippet}
+			</ActionForm>
 		{/if}
 	</div>
 </article>
@@ -200,31 +184,56 @@
 		cursor: not-allowed;
 		opacity: 0.35;
 	}
-	table {
-		width: 100%;
-		min-width: 560px;
-		border-collapse: collapse;
-		text-align: left;
+	.sets {
+		margin: 0;
+		border: 1px solid rgba(255, 255, 255, 0.06);
+		border-radius: 0.75rem;
+		padding: 0;
+		list-style: none;
 		font-size: 0.875rem;
 	}
-	thead {
-		background: rgba(255, 255, 255, 0.025);
-		color: #8da097;
-		font-size: 0.64rem;
-		letter-spacing: 0.13em;
-		text-transform: uppercase;
+	/* On a phone: target above result, state above rest, and editing always in reach. */
+	li {
+		display: grid;
+		grid-template:
+			'number target edit' auto
+			'number result edit' auto
+			'number state rest' auto / auto 1fr auto;
+		align-items: center;
+		gap: 0.2rem 0.9rem;
+		padding: 0.7rem 0.9rem;
 	}
-	th {
-		padding: 0.75rem 1rem;
-		font-weight: 800;
-	}
-	td {
-		padding: 0.5rem 1rem;
-	}
-	tbody tr {
+	li + li {
 		border-top: 1px solid rgba(255, 255, 255, 0.05);
 	}
+	li p {
+		margin: 0;
+	}
+	.number {
+		grid-area: number;
+		color: var(--lime);
+		font-weight: 900;
+	}
+	.target {
+		grid-area: target;
+		font-weight: 700;
+	}
+	.result {
+		grid-area: result;
+		color: #b1c0b8;
+	}
+	.rest {
+		grid-area: rest;
+		color: #9fb0a7;
+		text-align: right;
+	}
+	.edit {
+		grid-area: edit;
+		text-align: right;
+	}
 	.state {
+		grid-area: state;
+		justify-self: start;
 		border-radius: 99px;
 		background: rgba(255, 255, 255, 0.05);
 		color: #8da097;
@@ -245,5 +254,11 @@
 	.state.skipped {
 		background: rgba(255, 122, 69, 0.1);
 		color: #ff9a70;
+	}
+	@media (min-width: 768px) {
+		li {
+			grid-template: 'number target result rest state edit' auto / 1.5rem 1.3fr 1.3fr 5.5rem 6rem 4rem;
+			padding-block: 0.4rem;
+		}
 	}
 </style>

@@ -20,7 +20,7 @@ test('an Athlete sees Previous Performance beside every set and how a result com
 		await addSetForm.getByLabel('Reps').fill('8');
 		await addSetForm.getByLabel('Weight').fill('100');
 		await addSetForm.getByRole('button', { name: 'Add set' }).click();
-		await expect(page.locator('tbody tr')).toHaveCount(setNumber);
+		await expect(page.locator('.sets li')).toHaveCount(setNumber);
 	}
 
 	const firstSet = page.locator('.live-set').first();

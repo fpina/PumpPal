@@ -1,21 +1,18 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import type { ExerciseView } from '$lib/training/application/read-models';
 	import { formatSetPerformance } from '$lib/training/domain/set-performance';
 	import { workingSets, type TargetSuggestion } from '$lib/training/domain/target-suggestion';
-	import { rejectionOf, type FormFeedback } from './form-feedback';
+	import ActionForm from './ActionForm.svelte';
 
 	interface Props {
 		entry: ExerciseView;
 		suggestion: TargetSuggestion;
-		feedback: FormFeedback;
 	}
 
-	let { entry, suggestion, feedback }: Props = $props();
+	let { entry, suggestion }: Props = $props();
 	const id = $props.id();
 	let ignored = $state(false);
 	let adjusting = $state(false);
-	let saving = $state(false);
 
 	const kinds = { increase: 'Move up', hold: 'Hold', back_off: 'Back off' };
 
@@ -35,16 +32,6 @@
 		if (working.length === entry.sets.length) return `Use for ${sets}`;
 		return `Use for the heaviest ${count === 1 ? 'set' : sets}`;
 	});
-	const rejection = $derived(
-		rejectionOf(
-			feedback,
-			'setWorkingTarget',
-			({ workoutExerciseId }) => workoutExerciseId === String(entry.id)
-		)
-	);
-	const error = $derived(
-		rejection && (Object.values(rejection.errors).flat()[0] ?? rejection.message)
-	);
 </script>
 
 {#if suggestion.kind === 'none'}
@@ -65,21 +52,15 @@
 		{#if alreadyPlanned}
 			<p class="planned">✓ Already your target</p>
 		{:else}
-			<form
-				method="POST"
+			<ActionForm
 				action="?/setWorkingTarget"
-				use:enhance={() => {
-					saving = true;
-					return async ({ result, update }) => {
-						await update({ reset: false });
-						saving = false;
-						if (result.type === 'success') adjusting = false;
-					};
+				fields={{
+					workoutExerciseId: entry.id,
+					setCount: suggestion.setCount,
+					weightUnit: suggestion.target.weightUnit
 				}}
+				onsuccess={() => (adjusting = false)}
 			>
-				<input type="hidden" name="workoutExerciseId" value={entry.id} />
-				<input type="hidden" name="setCount" value={suggestion.setCount} />
-				<input type="hidden" name="weightUnit" value={suggestion.target.weightUnit} />
 				{#if adjusting}
 					<div class="fields">
 						<label>
@@ -113,16 +94,13 @@
 					<input type="hidden" name="weight" value={suggestion.target.weight ?? ''} />
 				{/if}
 				<div class="actions">
-					<button type="submit" disabled={saving} class="button-primary !min-h-11 !py-2"
-						>{scope}</button
-					>
+					<button type="submit" class="button-primary !min-h-11 !py-2">{scope}</button>
 					<button type="button" class="link" onclick={() => (adjusting = !adjusting)}
 						>{adjusting ? 'Cancel' : 'Adjust'}</button
 					>
 					<button type="button" class="link muted" onclick={() => (ignored = true)}>Ignore</button>
 				</div>
-				{#if error}<p class="field-error" role="alert">{error}</p>{/if}
-			</form>
+			</ActionForm>
 		{/if}
 	</section>
 {/if}

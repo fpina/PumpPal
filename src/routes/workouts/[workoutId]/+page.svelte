@@ -66,7 +66,7 @@
 		</p>
 	{/if}
 
-	<PrescriptionDetails {workout} feedback={form} />
+	<PrescriptionDetails {workout} />
 
 	{#if form?.message}
 		<p
@@ -91,7 +91,6 @@
 				isLast={index === workout.exercises.length - 1}
 				{editable}
 				suggestion={data.suggestions[entry.exercise.id]}
-				feedback={form}
 			/>
 		{:else}
 			<div class="surface px-6 py-12 text-center">
@@ -105,7 +104,7 @@
 		<section>
 			<p class="eyebrow">Add movement</p>
 			<h2 class="mb-5 mt-2 text-2xl font-black tracking-tight text-white">Grow the session</h2>
-			<AddExercise catalog={data.availableExercises} feedback={form} />
+			<AddExercise catalog={data.availableExercises} />
 		</section>
 	{/if}
 </div>

@@ -1,25 +1,19 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import type { SetView } from '$lib/training/application/read-models';
+	import ActionForm from './ActionForm.svelte';
 	import ConfirmForm from './ConfirmForm.svelte';
 	import Dialog from './Dialog.svelte';
-	import { rejectionOf, type FormFeedback } from './form-feedback';
 	import SetTargetFields from './SetTargetFields.svelte';
 
 	interface Props {
 		target: SetView;
 		prescriptionExerciseId: number;
 		exerciseName: string;
-		feedback: FormFeedback;
 	}
 
-	let { target, prescriptionExerciseId, exerciseName, feedback }: Props = $props();
+	let { target, prescriptionExerciseId, exerciseName }: Props = $props();
 	let dialog: Dialog;
-	let saving = $state(false);
 
-	const rejection = $derived(
-		rejectionOf(feedback, 'updateSet', ({ setId }) => setId === String(target.id))
-	);
 	const stored = $derived({
 		setNumber: String(target.setNumber),
 		reps: String(target.reps),
@@ -38,25 +32,17 @@
 
 <Dialog bind:this={dialog} title={`${exerciseName}: edit set ${target.setNumber}`}>
 	{#snippet children(close)}
-		<form
-			method="POST"
+		<ActionForm
 			action="?/updateSet"
+			fields={{ setId: target.id, workoutExerciseId: prescriptionExerciseId }}
 			class="grid grid-cols-2 gap-3"
-			use:enhance={() => {
-				saving = true;
-				return async ({ result, update }) => {
-					await update({ reset: false });
-					saving = false;
-					if (result.type === 'success') close();
-				};
-			}}
+			onsuccess={close}
 		>
-			<input type="hidden" name="setId" value={target.id} />
-			<input type="hidden" name="workoutExerciseId" value={prescriptionExerciseId} />
-			<SetTargetFields values={stored} errors={rejection?.errors} />
-			<button type="submit" disabled={saving} class="button-primary self-end">Save set</button>
-		</form>
-		{#if rejection}<p class="field-error" role="alert">{rejection.message}</p>{/if}
+			{#snippet children({ rejection })}
+				<SetTargetFields values={{ ...stored, ...rejection?.values }} errors={rejection?.errors} />
+				<button type="submit" class="button-primary self-end">Save set</button>
+			{/snippet}
+		</ActionForm>
 		<div class="mt-5 border-t border-white/6 pt-4">
 			<ConfirmForm
 				action="?/deleteSet"

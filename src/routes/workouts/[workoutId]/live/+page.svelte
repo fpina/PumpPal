@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { formatSetPerformance } from '$lib/training/domain/set-performance';
 	import { formatWorkoutDate } from '$lib/workout-date';
+	import ActionForm from '$lib/workouts/ActionForm.svelte';
 	import ConfirmForm from '$lib/workouts/ConfirmForm.svelte';
+	import { keepScreenAwake } from '$lib/workouts/keep-awake.svelte';
 	import LiveSet from '$lib/workouts/LiveSet.svelte';
 	import RestTimer from '$lib/workouts/RestTimer.svelte';
 	import { SessionClock } from '$lib/workouts/session-clock.svelte';
@@ -12,6 +13,7 @@
 
 	const workout = $derived(data.workout);
 	const clock = new SessionClock(() => data.workout);
+	keepScreenAwake(() => clock.rest === 'resting');
 
 	const sets = $derived(
 		workout.exercises.flatMap(({ exercise, sets }) =>
@@ -27,7 +29,12 @@
 			sets.find(({ target }) => target.state === 'active') ??
 			sets.find(({ target }) => target.state === 'planned');
 		if (!next) return null;
-		return `${next.exerciseName}, set ${next.target.setNumber}, ${formatSetPerformance(next.target)}`;
+		const { target, exerciseName } = next;
+		return {
+			setTargetId: target.id,
+			description: `${exerciseName}, set ${target.setNumber}, ${formatSetPerformance(target)}`,
+			canActivate: target.capabilities.canActivate
+		};
 	});
 	const finishConsequence = $derived(
 		(openCount > 0
@@ -67,10 +74,9 @@
 			<p class="eyebrow">Ready when you are</p>
 			<h2>Start strong.</h2>
 			<p>Your targets are set. Starting records the session time and unlocks set tracking.</p>
-			<form method="POST" action="?/start" use:enhance>
-				<input type="hidden" name="workoutId" value={workout.id} />
+			<ActionForm action="?/start" fields={{ workoutId: workout.id }}>
 				<button type="submit" class="button-primary">Start Training Session</button>
-			</form>
+			</ActionForm>
 		</section>
 	{:else if workout.capabilities.canReopen}
 		<section class="start-card surface">
@@ -85,10 +91,9 @@
 				{workout.segmentCount}
 				{workout.segmentCount === 1 ? 'Training Segment' : 'Training Segments'}
 			</p>
-			<form method="POST" action="?/reopen" use:enhance>
-				<input type="hidden" name="workoutId" value={workout.id} />
+			<ActionForm action="?/reopen" fields={{ workoutId: workout.id }}>
 				<button type="submit" class="button-secondary">Reopen Training Session</button>
-			</form>
+			</ActionForm>
 		</section>
 	{:else}
 		<div class="exercise-stack">
@@ -113,7 +118,11 @@
 					</header>
 					<div class="set-stack">
 						{#each entry.sets as target (target.id)}
-							<LiveSet {target} history={data.performance?.sets[target.id]} />
+							<LiveSet
+								{target}
+								history={data.performance?.sets[target.id]}
+								isNext={target.id === upNext?.setTargetId}
+							/>
 						{/each}
 					</div>
 				</section>
@@ -208,7 +217,7 @@
 		max-width: 32rem;
 		color: #91a39a;
 	}
-	.start-card form {
+	.start-card :global(form) {
 		margin-top: 1.5rem;
 	}
 	.exercise-stack {

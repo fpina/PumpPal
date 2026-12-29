@@ -1,5 +1,5 @@
 import { exercise, trainingSession, workoutPrescription } from '$lib/server/db/schema';
-import { and, asc, desc, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import type {
 	CatalogEntry,
 	PrescriptionSummary,
@@ -24,8 +24,12 @@ import { toFacts, toSession } from './mappers';
 
 export function trainingQueries(database: Database) {
 	return {
-		async listPrescriptions(athleteId: AthleteId): Promise<PrescriptionSummary[]> {
-			return database
+		/** The newest prescriptions first, or every one whose Training Session is active. */
+		async listPrescriptions(
+			athleteId: AthleteId,
+			{ limit, activeOnly = false }: { limit?: number; activeOnly?: boolean } = {}
+		): Promise<PrescriptionSummary[]> {
+			const query = database
 				.select({
 					id: workoutPrescription.id,
 					name: workoutPrescription.name,
@@ -35,8 +39,22 @@ export function trainingQueries(database: Database) {
 				})
 				.from(workoutPrescription)
 				.leftJoin(trainingSession, eq(trainingSession.prescriptionId, workoutPrescription.id))
-				.where(eq(workoutPrescription.athleteId, athleteId))
+				.where(
+					and(
+						eq(workoutPrescription.athleteId, athleteId),
+						activeOnly ? eq(trainingSession.lifecycle, 'active') : undefined
+					)
+				)
 				.orderBy(desc(workoutPrescription.date), desc(workoutPrescription.id));
+			return limit === undefined ? query : query.limit(limit);
+		},
+
+		async countPrescriptions(athleteId: AthleteId): Promise<number> {
+			const [{ total }] = await database
+				.select({ total: count() })
+				.from(workoutPrescription)
+				.where(eq(workoutPrescription.athleteId, athleteId));
+			return total;
 		},
 
 		async listAvailableExercises(athleteId: AthleteId): Promise<CatalogEntry[]> {

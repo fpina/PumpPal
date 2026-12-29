@@ -4,6 +4,32 @@ import { describe, expect } from 'vitest';
 import { trainingQueries, trainingSessions, workoutBuilder } from '.';
 
 describe('Workout Builder', () => {
+	databaseTest('lists the newest prescriptions and every active session', async ({ harness }) => {
+		const athlete = await harness.athlete();
+		const ids = [];
+		for (const date of ['2026-07-01', '2026-07-03', '2026-07-02']) {
+			const created = await workoutBuilder.execute(athlete.id, {
+				type: 'create_prescription',
+				name: date,
+				date
+			});
+			if (!created.ok) throw new Error(created.code);
+			ids.push(created.prescriptionId);
+		}
+		await trainingSessions.start(athlete.id, ids[0]);
+
+		const names = async (filter: { limit?: number; activeOnly?: boolean }) =>
+			(await trainingQueries.listPrescriptions(athlete.id, filter)).map(({ name }) => name);
+		expect(await names({ limit: 2 })).toEqual(['2026-07-03', '2026-07-02']);
+		// Too old for the first page, and still there to resume.
+		expect(await names({ activeOnly: true })).toEqual(['2026-07-01']);
+		expect(await trainingQueries.countPrescriptions(athlete.id)).toBe(3);
+
+		const other = await harness.athlete();
+		expect(await trainingQueries.countPrescriptions(other.id)).toBe(0);
+		expect(await trainingQueries.listPrescriptions(other.id, { activeOnly: true })).toEqual([]);
+	});
+
 	databaseTest(
 		'creates a Workout Prescription through its command interface',
 		async ({ harness }) => {

@@ -15,7 +15,7 @@ test('an Athlete gets a suggested target after two good sessions and accepts it'
 	await page.getByLabel('Reps').fill('8');
 	await page.getByLabel('Weight').fill('100');
 	await page.getByRole('button', { name: 'Add set' }).click();
-	await expect(page.locator('tbody tr')).toHaveCount(1);
+	await expect(page.locator('.sets li')).toHaveCount(1);
 
 	for (const finishedBefore of [0, 1]) {
 		await expect(page.getByText(`So far: ${finishedBefore}.`)).toBeVisible();

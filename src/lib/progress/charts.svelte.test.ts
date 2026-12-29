@@ -29,6 +29,14 @@ describe('charts', () => {
 		expect(reader.getAttribute('aria-valuetext')).toBe('Jul 6, 2026 to Jul 12, 2026: 2,205 lb');
 	});
 
+	it('keeps reading when another range has fewer points', async () => {
+		const { rerender } = render(VolumeChart, { bars, unit: 'kg' });
+		const reader = screen.getByRole('slider', { name: 'Weekly volume' });
+		await fireEvent.focus(reader);
+		await rerender({ bars: bars.slice(0, 1), unit: 'kg' });
+		expect(reader.getAttribute('aria-valuetext')).toBe('Jul 6, 2026 to Jul 12, 2026: 1,000 kg');
+	});
+
 	it.each([
 		['a single session', [session(1, '2026-07-06', 100)]],
 		['sessions on one day', [session(1, '2026-07-06', 100), session(2, '2026-07-06', 100)]]

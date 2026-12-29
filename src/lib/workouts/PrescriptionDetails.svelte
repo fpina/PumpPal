@@ -1,16 +1,13 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import type { TrainingView } from '$lib/training/application/read-models';
+	import ActionForm from './ActionForm.svelte';
 	import ConfirmForm from './ConfirmForm.svelte';
-	import { rejectionOf, type FormFeedback } from './form-feedback';
 
 	interface Props {
 		workout: Pick<TrainingView, 'id' | 'name' | 'date' | 'notes' | 'capabilities'>;
-		feedback: FormFeedback;
 	}
 
-	let { workout, feedback }: Props = $props();
-	const errors = $derived(rejectionOf(feedback, 'updateWorkout')?.errors);
+	let { workout }: Props = $props();
 </script>
 
 {#if workout.capabilities.canEditPrescription}
@@ -22,52 +19,52 @@
 			<span aria-hidden="true" class="text-[#c8ff3d] transition group-open:rotate-45">+</span>
 		</summary>
 		<div class="border-t border-white/6 p-5 sm:p-7">
-			<form
-				method="POST"
+			<ActionForm
 				action="?/updateWorkout"
-				use:enhance={() =>
-					({ update }) =>
-						update({ reset: false })}
+				fields={{ workoutId: workout.id }}
 				class="grid gap-4 lg:grid-cols-2"
 			>
-				<input type="hidden" name="workoutId" value={workout.id} />
-				<div>
-					<label for="workout-name" class="field-label">Workout name</label>
-					<input
-						id="workout-name"
-						name="name"
-						maxlength="255"
-						value={workout.name ?? ''}
-						class="field-control"
-					/>
-					{#if errors?.name}<p class="field-error">{errors.name[0]}</p>{/if}
-				</div>
-				<div>
-					<label for="workout-date" class="field-label">Workout Date</label>
-					<input
-						id="workout-date"
-						type="date"
-						name="date"
-						value={workout.date}
-						required
-						class="field-control"
-					/>
-					{#if errors?.date}<p class="field-error">{errors.date[0]}</p>{/if}
-				</div>
-				<div class="lg:col-span-2">
-					<label for="workout-notes" class="field-label">Notes</label>
-					<textarea
-						id="workout-notes"
-						name="notes"
-						maxlength="2000"
-						rows="3"
-						class="field-control"
-						value={workout.notes ?? ''}
-					></textarea>
-					{#if errors?.notes}<p class="field-error">{errors.notes[0]}</p>{/if}
-				</div>
-				<button type="submit" class="button-primary justify-self-start">Save workout</button>
-			</form>
+				{#snippet children({ rejection })}
+					<div>
+						<label for="workout-name" class="field-label">Workout name</label>
+						<input
+							id="workout-name"
+							name="name"
+							maxlength="255"
+							value={rejection?.values?.name ?? workout.name ?? ''}
+							class="field-control"
+						/>
+						{#if rejection?.errors?.name}<p class="field-error">{rejection.errors.name[0]}</p>{/if}
+					</div>
+					<div>
+						<label for="workout-date" class="field-label">Workout Date</label>
+						<input
+							id="workout-date"
+							type="date"
+							name="date"
+							value={rejection?.values?.date ?? workout.date}
+							required
+							class="field-control"
+						/>
+						{#if rejection?.errors?.date}<p class="field-error">{rejection.errors.date[0]}</p>{/if}
+					</div>
+					<div class="lg:col-span-2">
+						<label for="workout-notes" class="field-label">Notes</label>
+						<textarea
+							id="workout-notes"
+							name="notes"
+							maxlength="2000"
+							rows="3"
+							class="field-control"
+							value={rejection?.values?.notes ?? workout.notes ?? ''}
+						></textarea>
+						{#if rejection?.errors?.notes}<p class="field-error">
+								{rejection.errors.notes[0]}
+							</p>{/if}
+					</div>
+					<button type="submit" class="button-primary justify-self-start">Save workout</button>
+				{/snippet}
+			</ActionForm>
 			{#if workout.capabilities.canDeletePrescription}
 				<div class="mt-5 border-t border-white/6 pt-5">
 					<ConfirmForm

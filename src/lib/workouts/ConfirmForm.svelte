@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import type { Snippet } from 'svelte';
+	import ActionForm from './ActionForm.svelte';
 	import Dialog from './Dialog.svelte';
 
 	interface Props {
@@ -15,31 +15,30 @@
 
 	let {
 		action,
-		fields = {},
+		fields,
 		question,
 		consequence,
 		confirmLabel,
 		class: buttonClass,
-		children
+		children: buttonLabel
 	}: Props = $props();
 
-	let form: HTMLFormElement;
+	let form: ActionForm;
 	let dialog: Dialog;
 	let confirmed = false;
 
 	function confirm(close: () => void) {
 		confirmed = true;
 		close();
-		form.requestSubmit();
+		form.submit();
 	}
 </script>
 
-<!-- Asks inside `enhance`, because `enhance` submits even when the event's default is prevented. -->
-<form
-	method="POST"
+<ActionForm
 	{action}
+	{fields}
 	bind:this={form}
-	use:enhance={({ cancel }) => {
+	before={(cancel) => {
 		if (!confirmed) {
 			cancel();
 			dialog.open();
@@ -47,11 +46,8 @@
 		confirmed = false;
 	}}
 >
-	{#each Object.entries(fields) as [name, value] (name)}
-		<input type="hidden" {name} {value} />
-	{/each}
-	<button type="submit" class={buttonClass}>{@render children()}</button>
-</form>
+	<button type="submit" class={buttonClass}>{@render buttonLabel()}</button>
+</ActionForm>
 
 <Dialog bind:this={dialog} title={question} alert>
 	{#snippet children(close)}

@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import ActionForm from './ActionForm.svelte';
 	import type { SessionClock } from './session-clock.svelte';
 
 	interface Props {
 		clock: SessionClock;
 		/** What to do when rest is over. */
-		upNext: string | null;
+		upNext: { setTargetId: number; description: string; canActivate: boolean } | null;
 	}
 
 	let { clock, upNext }: Props = $props();
@@ -21,13 +21,19 @@
 				<span>{clock.rest === 'resting' ? 'Rest timer' : 'Rest complete'}</span>
 				<strong role="timer">{clock.restRemaining}</strong>
 			</p>
-			{#if upNext}<p class="next">Next: {upNext}</p>{/if}
+			{#if upNext}<p class="next">Next: {upNext.description}</p>{/if}
 		</div>
-		<form method="POST" action="?/dismissRest" use:enhance>
-			<button type="submit" class="button-ghost"
-				>{clock.rest === 'resting' ? 'Skip rest' : 'Dismiss'}</button
-			>
-		</form>
+		{#if clock.rest === 'over' && upNext?.canActivate}
+			<ActionForm action="?/activateSetTarget" fields={{ setId: upNext.setTargetId }}>
+				<button type="submit" class="button-primary">Start next set</button>
+			</ActionForm>
+		{:else}
+			<ActionForm action="?/dismissRest">
+				<button type="submit" class="button-ghost"
+					>{clock.rest === 'resting' ? 'Skip rest' : 'Dismiss'}</button
+				>
+			</ActionForm>
+		{/if}
 	</aside>
 {/if}
 

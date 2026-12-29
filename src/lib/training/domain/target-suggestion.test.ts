@@ -86,6 +86,24 @@ describe('progression', () => {
 			/220 lb/
 		],
 		[
+			'keeps loads to two decimals',
+			history([set([8, 61.51])], [set([8, 61.51])]),
+			[8, 64.01],
+			/61.51 kg/
+		],
+		[
+			'passes over a session without any result',
+			history([set([8, 100], null), set([8, 100], null)], hit, hit),
+			[8, 102.5],
+			/twice/
+		],
+		[
+			'passes over a session in which only the warm-up was done',
+			history([set([5, 60]), set([8, 100], null), set([8, 100], null)], hit, hit),
+			[8, 102.5],
+			/twice/
+		],
+		[
 			'ignores warm-ups, even missed ones',
 			history([set([5, 60], null), ...hit], [set([8, 60]), ...hit]),
 			[8, 102.5],
@@ -114,8 +132,8 @@ describe('plateau', () => {
 		['after one session that fell short', history(missed, hit), [8, 100], /fell short/],
 		['after a skipped set', history([set([8, 100]), set([8, 100], null)], hit), [8, 100], /short/],
 		[
-			'after a session without any result',
-			history([set([8, 100], null)], hit),
+			'at the planned load when what was lifted is no heavier than the warm-up',
+			history([set([5, 90]), set([8, 100], [8, 90])], hit),
 			[8, 100],
 			/fell short/
 		],
@@ -156,6 +174,24 @@ describe('regression', () => {
 			/10%/
 		],
 		[
+			'counts misses on both sides of a session without any result',
+			history(missed, [set([8, 100], null)], missed),
+			[8, 90],
+			/twice in a row/
+		],
+		[
+			'takes reps off when less load would be no more than the warm-up',
+			history([set([3, 95]), ...missed], [set([3, 95]), ...missed]),
+			[6, 100],
+			/fewer reps/
+		],
+		[
+			'takes load off down to just above the warm-up',
+			history([set([3, 87.5]), ...missed], [set([3, 87.5]), ...missed]),
+			[8, 90],
+			/10%/
+		],
+		[
 			'takes reps off when the load is too small to cut by a step',
 			history([set([8, 5], [6, 5])], [set([8, 5], [6, 5])]),
 			[6, 5],
@@ -188,6 +224,12 @@ describe('no suggestion', () => {
 	it.each<[string, AttemptedSession[], RegExp]>([
 		['without history', [], /Needs 2 finished sessions .* within 6 weeks\. So far: 0\./],
 		['after one session', history(hit), /So far: 1\./],
+		[
+			'from two sessions without any result',
+			history([set([8, 100], null)], [set([8, 100], null)]),
+			/with results .* So far: 0\./
+		],
+		['from one of two sessions', history([set([8, 100], null)], missed), /So far: 1\./],
 		[
 			'when the sessions are too old',
 			[

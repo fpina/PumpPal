@@ -130,9 +130,11 @@ function findSet(session: TrainingSession, setTargetId: number) {
 	return progress ? ({ ok: true, progress } as const) : rejected('not_found');
 }
 
+/** Starting a set after its rest is over also puts the rest away. An unfinished rest keeps running. */
 export function activateSetTarget(
 	session: TrainingSession,
-	setTargetId: number
+	setTargetId: number,
+	at: Date
 ): SessionDecision<'activated'> {
 	const found = findSet(session, setTargetId);
 	if (!found.ok) return found;
@@ -140,10 +142,15 @@ export function activateSetTarget(
 	if (found.progress.state === 'active') return accepted('activated', session);
 	return accepted('activated', {
 		...session,
+		restEndsAt: session.restEndsAt && session.restEndsAt > at ? session.restEndsAt : null,
 		sets: replaceSet(returnActiveToPlanned(session.sets), { ...found.progress, state: 'active' })
 	});
 }
 
+const isSamePerformance = (a: SetPerformance, b: SetPerformance) =>
+	a.reps === b.reps && a.weight === b.weight && a.weightUnit === b.weightUnit;
+
+/** Recording the same result again changes nothing, so a lost response can safely be retried. */
 export function recordSetResult(
 	session: TrainingSession,
 	setTargetId: number,
@@ -153,6 +160,9 @@ export function recordSetResult(
 	const found = findSet(session, setTargetId);
 	if (!found.ok) return found;
 	const { progress } = found;
+	if (progress.result && isSamePerformance(progress.result, performance)) {
+		return accepted('completed', session);
+	}
 	if (progress.state !== 'active') return rejected('invalid_transition');
 	return accepted('completed', {
 		...session,
@@ -172,7 +182,8 @@ export function skipSetTarget(
 	const found = findSet(session, setTargetId);
 	if (!found.ok) return found;
 	const { state } = found.progress;
-	if (state === 'completed' || state === 'skipped') return rejected('invalid_transition');
+	if (state === 'completed') return rejected('invalid_transition');
+	if (state === 'skipped') return accepted('skipped', session);
 	return accepted('skipped', {
 		...session,
 		sets: replaceSet(session.sets, { ...found.progress, state: 'skipped' })

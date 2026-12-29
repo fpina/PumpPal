@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { currentWorkoutDate } from '$lib/workout-date';
+	import ActionForm from '$lib/workouts/ActionForm.svelte';
 	import { onMount } from 'svelte';
 
 	let { form } = $props();
@@ -27,48 +27,54 @@
 
 			{#if form?.message}<p class="status-message mt-5">{form.message}</p>{/if}
 
-			<form method="POST" action="?/create" use:enhance class="mt-7 space-y-5">
-				<div>
-					<label for="date" class="field-label">Workout Date</label><input
-						type="date"
-						id="date"
-						name="date"
-						value={form?.values?.date ?? localToday}
-						required
-						class="field-control"
-					/>{#if form?.errors?.date}<p class="field-error">{form.errors.date[0]}</p>{/if}
-				</div>
-				<div>
-					<label for="name" class="field-label"
-						>Workout name <span class="normal-case tracking-normal text-[#61756b]">— optional</span
-						></label
-					><input
-						type="text"
-						id="name"
-						name="name"
-						value={form?.values?.name ?? ''}
-						maxlength="255"
-						placeholder="Push day, heavy legs, morning run…"
-						class="field-control"
-					/>{#if form?.errors?.name}<p class="field-error">{form.errors.name[0]}</p>{/if}
-				</div>
-				<div>
-					<label for="notes" class="field-label"
-						>Session notes <span class="normal-case tracking-normal text-[#61756b]">— optional</span
-						></label
-					><textarea
-						id="notes"
-						name="notes"
-						rows="5"
-						maxlength="2000"
-						placeholder="Goals, energy level, focus for today…"
-						class="field-control resize-y">{form?.values?.notes ?? ''}</textarea
-					>{#if form?.errors?.notes}<p class="field-error">{form.errors.notes[0]}</p>{/if}
-				</div>
-				<button type="submit" class="button-primary w-full sm:w-auto"
-					>Save & build workout <span aria-hidden="true">→</span></button
-				>
-			</form>
+			<ActionForm action="?/create" class="mt-7 space-y-5">
+				{#snippet children({ rejection })}
+					{@const errors = rejection?.errors ?? form?.errors}
+					{@const values = rejection?.values ?? form?.values}
+					<div>
+						<label for="date" class="field-label">Workout Date</label><input
+							type="date"
+							id="date"
+							name="date"
+							value={values?.date ?? localToday}
+							required
+							class="field-control"
+						/>{#if errors?.date}<p class="field-error">{errors.date[0]}</p>{/if}
+					</div>
+					<div>
+						<label for="name" class="field-label"
+							>Workout name <span class="normal-case tracking-normal text-[#61756b]"
+								>— optional</span
+							></label
+						><input
+							type="text"
+							id="name"
+							name="name"
+							value={values?.name ?? ''}
+							maxlength="255"
+							placeholder="Push day, heavy legs, morning run…"
+							class="field-control"
+						/>{#if errors?.name}<p class="field-error">{errors.name[0]}</p>{/if}
+					</div>
+					<div>
+						<label for="notes" class="field-label"
+							>Session notes <span class="normal-case tracking-normal text-[#61756b]"
+								>— optional</span
+							></label
+						><textarea
+							id="notes"
+							name="notes"
+							rows="5"
+							maxlength="2000"
+							placeholder="Goals, energy level, focus for today…"
+							class="field-control resize-y">{values?.notes ?? ''}</textarea
+						>{#if errors?.notes}<p class="field-error">{errors.notes[0]}</p>{/if}
+					</div>
+					<button type="submit" class="button-primary w-full sm:w-auto"
+						>Save & build workout <span aria-hidden="true">→</span></button
+					>
+				{/snippet}
+			</ActionForm>
 		</div>
 
 		<aside class="space-y-5">

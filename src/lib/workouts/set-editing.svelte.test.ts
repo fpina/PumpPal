@@ -1,8 +1,8 @@
 import type { ExerciseView, SetView } from '$lib/training/application/read-models';
 import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
+import type { ActionResult } from '@sveltejs/kit';
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FormFeedback } from './form-feedback';
 import PrescriptionExercise from './PrescriptionExercise.svelte';
 
 function setView(change: Partial<SetView> = {}): SetView {
@@ -23,7 +23,6 @@ function setView(change: Partial<SetView> = {}): SetView {
 function show({
 	sets = [setView()],
 	editable = true,
-	feedback = null as FormFeedback,
 	canRemove = true,
 	suggestion = undefined as TargetSuggestion | undefined
 } = {}) {
@@ -35,8 +34,27 @@ function show({
 		sets,
 		capabilities: { canRemove }
 	};
-	return render(PrescriptionExercise, { entry, isLast: false, editable, suggestion, feedback });
+	return render(PrescriptionExercise, { entry, isLast: false, editable, suggestion });
 }
+
+/** Settles the last submission, because reading a real answer needs a running application. */
+const server = vi.hoisted(() => ({ answer: null as ((result: ActionResult) => void) | null }));
+vi.mock('$app/forms', async (original) => {
+	const forms = await original<typeof import('$app/forms')>();
+	const enhance: typeof forms.enhance = (form, submit) =>
+		forms.enhance(form, async (submission) => {
+			const settle = await submit?.(submission);
+			server.answer = (result) =>
+				settle?.({ ...submission, result, update: async () => {} } as never);
+		});
+	return { ...forms, enhance, applyAction: async () => {} };
+});
+const reject = (errors: Record<string, string[]>, values: Record<string, string>) =>
+	server.answer?.({
+		type: 'failure',
+		status: 400,
+		data: { message: 'Check the set details.', errors, values }
+	});
 
 const submissions = vi.fn<(body: URLSearchParams, action: string) => void>();
 
@@ -78,19 +96,15 @@ describe('editing a Set Target', () => {
 	});
 
 	it('ties a rejected value to its field, and only in the form that was rejected', async () => {
-		show({
-			sets: [setView(), setView({ id: 8, setNumber: 2 })],
-			feedback: {
-				intent: 'updateSet',
-				success: false,
-				message: 'Check the set details.',
-				errors: { reps: ['Reps cannot be negative.'] },
-				values: { setId: '7' }
-			}
-		});
+		show({ sets: [setView(), setView({ id: 8, setNumber: 2 })] });
 		await fireEvent.click(screen.getByRole('button', { name: 'Edit set 1 of Bench press' }));
 		const reps = within(screen.getByRole('dialog')).getByLabelText('Reps');
-		expect(reps).toBeInvalid();
+		await fireEvent.click(screen.getByRole('button', { name: 'Save set' }));
+		reject({ reps: ['Reps cannot be negative.'] }, { setId: '7' });
+		await vi.waitFor(() => expect(reps).toBeInvalid());
+		expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent(
+			'Check the set'
+		);
 		expect(reps).toHaveAccessibleDescription('Reps cannot be negative.');
 		await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
@@ -124,24 +138,22 @@ describe('adding a Set Target', () => {
 		expect(screen.getByLabelText('Unit')).toHaveValue('lb');
 	});
 
-	it('keeps everything that was typed when it is rejected', () => {
-		show({
-			feedback: {
-				intent: 'addSet',
-				success: false,
-				message: 'Check the set details.',
-				errors: { reps: ['Reps cannot be negative.'] },
-				values: {
-					workoutExerciseId: '3',
-					setNumber: '2',
-					reps: '-1',
-					weight: '5',
-					weightUnit: 'kg'
-				}
-			}
-		});
-		expect(screen.getByLabelText('Reps')).toHaveValue(-1);
-		expect(screen.getByLabelText('Reps')).toHaveAccessibleDescription('Reps cannot be negative.');
+	it('says why at the form and keeps everything that was typed when it is rejected', async () => {
+		show();
+		const typed = { Reps: '10001', Weight: '5', Unit: 'kg' };
+		for (const [label, value] of Object.entries(typed)) {
+			await fireEvent.input(screen.getByLabelText(label), { target: { value } });
+			await fireEvent.change(screen.getByLabelText(label), { target: { value } });
+		}
+		const add = screen.getByRole('button', { name: 'Add set' });
+		await fireEvent.click(add);
+		reject(
+			{ reps: ['Too many reps.'] },
+			{ setNumber: '2', reps: '10001', weight: '5', weightUnit: 'kg' }
+		);
+		expect(await within(add.closest('form')!).findByRole('alert')).toHaveTextContent('Check');
+		expect(screen.getByLabelText('Reps')).toHaveValue(10001);
+		expect(screen.getByLabelText('Reps')).toHaveAccessibleDescription('Too many reps.');
 		expect(screen.getByLabelText('Unit')).toHaveValue('kg');
 	});
 });

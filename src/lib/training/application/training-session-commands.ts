@@ -56,7 +56,9 @@ export function createTrainingSessionCommands(unitOfWork: TrainingUnitOfWork, no
 			transition(athleteId, prescriptionId, reopen),
 
 		activateSetTarget: (athleteId: AthleteId, prescriptionId: number, setTargetId: number) =>
-			transition(athleteId, prescriptionId, (session) => activateSetTarget(session, setTargetId)),
+			transition(athleteId, prescriptionId, (session, at) =>
+				activateSetTarget(session, setTargetId, at)
+			),
 
 		recordSetResult: (
 			athleteId: AthleteId,

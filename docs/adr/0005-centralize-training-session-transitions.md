@@ -1,6 +1,6 @@
 # Centralize Training Session transitions
 
-_ADR 0007 moved this behavior into the `src/lib/training/` domain and gave the session its own tables. The transitions below are unchanged._
+_ADR 0007 moved this behavior into the `src/lib/training/` domain and gave the session its own tables. The transitions below still hold, apart from the two repeated submissions marked "unchanged"._
 
 PumpPal owns Training Session lifecycle, Set Target state, timing, rest deadlines, transaction boundaries, and row locks in one server module. SvelteKit adapters submit commands and translate typed outcomes; they do not reconstruct transition rules. Detail and live views receive stable capabilities from the module instead of inferring available actions from persistence fields.
 
@@ -19,14 +19,14 @@ Every other state/command pair returns `invalid_transition`. A command against a
 
 Set Target commands and Set Result recording are legal only while their Training Session is active.
 
-| Current state | Activate Set Target | Record Set Result             | Skip Set Target |
-| ------------- | ------------------- | ----------------------------- | --------------- |
-| `planned`     | `active`            | invalid                       | `skipped`       |
-| `active`      | idempotent `active` | `completed` with a Set Result | `skipped`       |
-| `skipped`     | `active`            | invalid                       | invalid         |
-| `completed`   | invalid             | invalid                       | invalid         |
+| Current state | Activate Set Target | Record Set Result              | Skip Set Target |
+| ------------- | ------------------- | ------------------------------ | --------------- |
+| `planned`     | `active`            | invalid                        | `skipped`       |
+| `active`      | idempotent `active` | `completed` with a Set Result  | `skipped`       |
+| `skipped`     | `active`            | invalid                        | unchanged       |
+| `completed`   | invalid             | unchanged if equal, or invalid | invalid         |
 
-Activating one Set Target returns any other active target in the same Training Session to planned. Completing a target preserves its prescription, records its Set Result and completion Session Instant, and derives the persisted rest deadline. Rest dismissal is an idempotent command available only to an active Training Session.
+Activating one Set Target returns any other active target in the same Training Session to planned. Activating one after the rest is over also clears the rest deadline. Recording an equal Set Result or skipping again succeeds without a change, because a phone in a gym often loses the response and has to retry. Completing a target preserves its prescription, records its Set Result and completion Session Instant, and derives the persisted rest deadline. Rest dismissal is an idempotent command available only to an active Training Session.
 
 ## Persistence and concurrency
 

@@ -38,7 +38,7 @@ const stateOf = (session: TrainingSession, setTargetId = 1) =>
 function withFirstSet(state: SetProgressState) {
 	if (state === 'planned') return active;
 	if (state === 'skipped') return accept(skipSetTarget(active, 1));
-	const activated = accept(activateSetTarget(active, 1));
+	const activated = accept(activateSetTarget(active, 1, START));
 	return state === 'active' ? activated : accept(recordSetResult(activated, 1, performed, START));
 }
 
@@ -76,7 +76,7 @@ describe('Training Session lifecycle', () => {
 	});
 
 	it('returns an unfinished active Set Target to planned and clears the rest', () => {
-		const resting = accept(activateSetTarget(withFirstSet('completed'), 2));
+		const resting = accept(activateSetTarget(withFirstSet('completed'), 2, START));
 		expect(resting.restEndsAt).not.toBeNull();
 		const finished = accept(finish(resting, at('10:10:00')));
 		expect(finished.restEndsAt).toBeNull();
@@ -91,7 +91,7 @@ describe('Training Session lifecycle', () => {
 		['reopen an active session', reopen(active, START)],
 		['start a finished session', start(finished, START)],
 		['finish a finished session', finish(finished, START)],
-		['activate a Set Target before starting', activateSetTarget(planned, 1)],
+		['activate a Set Target before starting', activateSetTarget(planned, 1, START)],
 		['skip a Set Target after finishing', skipSetTarget(finished, 1)],
 		['record a Set Result after finishing', recordSetResult(finished, 1, performed, START)],
 		['dismiss a rest after finishing', dismissRest(finished)]
@@ -106,28 +106,48 @@ describe('Set Progress', () => {
 		['planned', true, false, true],
 		['active', true, true, true],
 		['completed', false, false, false],
-		['skipped', true, false, false]
+		['skipped', true, false, true]
 	])('from %s: activate %s, record %s, skip %s', (state, canActivate, canRecord, canSkip) => {
 		const session = withFirstSet(state);
-		expect(activateSetTarget(session, 1).ok).toBe(canActivate);
-		expect(recordSetResult(session, 1, performed, START).ok).toBe(canRecord);
+		expect(activateSetTarget(session, 1, START).ok).toBe(canActivate);
+		expect(recordSetResult(session, 1, { ...performed, reps: performed.reps + 1 }, START).ok).toBe(
+			canRecord
+		);
 		expect(skipSetTarget(session, 1).ok).toBe(canSkip);
 	});
 
 	it('keeps at most one Set Target active', () => {
-		const second = accept(activateSetTarget(withFirstSet('active'), 2));
+		const second = accept(activateSetTarget(withFirstSet('active'), 2, START));
 		expect(stateOf(second, 1)).toBe('planned');
 		expect(stateOf(second, 2)).toBe('active');
 	});
 
 	it('starts the rest prescribed by the completed Set Target', () => {
 		expect(withFirstSet('completed').restEndsAt).toEqual(at('10:01:30'));
-		const noRest = accept(activateSetTarget(withFirstSet('completed'), 2));
+		const noRest = accept(activateSetTarget(withFirstSet('completed'), 2, START));
 		expect(accept(recordSetResult(noRest, 2, performed, START)).restEndsAt).toBeNull();
 	});
 
+	it('puts a rest away when the next set starts after it, but not before', () => {
+		const resting = withFirstSet('completed');
+		const activateAt = (time: string) => accept(activateSetTarget(resting, 2, at(time)));
+		expect(activateAt('10:01:29').restEndsAt).toEqual(at('10:01:30'));
+		expect(activateAt('10:01:30').restEndsAt).toBeNull();
+	});
+
+	it('changes nothing when a submission is repeated', () => {
+		const completed = withFirstSet('completed');
+		expect(recordSetResult(completed, 1, { ...performed }, at('10:20:00'))).toEqual({
+			ok: true,
+			transition: 'completed',
+			session: completed
+		});
+		const skipped = withFirstSet('skipped');
+		expect(accept(skipSetTarget(skipped, 1))).toBe(skipped);
+	});
+
 	it('does not find a Set Target from another prescription', () => {
-		expect(activateSetTarget(active, 99)).toEqual({ ok: false, code: 'not_found' });
+		expect(activateSetTarget(active, 99, START)).toEqual({ ok: false, code: 'not_found' });
 	});
 
 	it('leaves the given session unchanged', () => {

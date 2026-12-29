@@ -14,7 +14,7 @@ test('an Athlete sees training add up and drills into an exercise', async ({ pag
 	await page.getByLabel('Reps').fill('10');
 	await page.getByLabel('Weight').fill('100');
 	await page.getByRole('button', { name: 'Add set' }).click();
-	await expect(page.locator('tbody tr')).toHaveCount(1);
+	await expect(page.locator('.sets li')).toHaveCount(1);
 	await page.getByRole('link', { name: 'Start Training Session' }).click();
 	await page.getByRole('button', { name: 'Start Training Session' }).click();
 	await page.getByRole('button', { name: 'Activate Set Target' }).click();

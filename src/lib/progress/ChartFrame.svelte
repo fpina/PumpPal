@@ -21,10 +21,12 @@
 
 	let { label, points, ticks, formatTick, axisLabels, marks }: Props = $props();
 
-	let active = $state<number | null>(null);
+	let chosen = $state<number | null>(null);
 	let pressed = false;
-	const reading = $derived(active === null ? null : points[active]);
 	const last = $derived(points.length - 1);
+	/** Another range can have fewer points than the one being read. */
+	const active = $derived(chosen === null ? null : Math.min(chosen, last));
+	const reading = $derived(active === null ? null : points[active]);
 
 	function nearest(event: PointerEvent & { currentTarget: HTMLElement }) {
 		const { left, width } = event.currentTarget.getBoundingClientRect();
@@ -33,7 +35,7 @@
 		points.forEach(({ x }, index) => {
 			if (Math.abs(x - position) < Math.abs(points[best].x - position)) best = index;
 		});
-		active = best;
+		chosen = best;
 	}
 </script>
 
@@ -75,13 +77,13 @@
 			}}
 			onpointerup={() => (pressed = false)}
 			onpointercancel={() => (pressed = false)}
-			onpointerleave={() => (active = null)}
+			onpointerleave={() => (chosen = null)}
 			oninput={(event) => {
 				// While pressed, the pointer decides: the native thumb is not aligned with the marks.
-				if (!pressed) active = event.currentTarget.valueAsNumber;
+				if (!pressed) chosen = event.currentTarget.valueAsNumber;
 			}}
-			onfocus={() => (active ??= last)}
-			onblur={() => (active = null)}
+			onfocus={() => (chosen ??= last)}
+			onblur={() => (chosen = null)}
 		/>
 	</div>
 	<div class="axis" aria-hidden="true">

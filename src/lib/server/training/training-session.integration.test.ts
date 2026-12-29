@@ -419,9 +419,10 @@ describe('Training Session lifecycle', () => {
 			ok: true,
 			transition: 'skipped'
 		});
-		expect(await trainingSessions.skipSetTarget(athlete.id, prescription.id, target.id)).toEqual(
-			invalid
-		);
+		expect(await trainingSessions.skipSetTarget(athlete.id, prescription.id, target.id)).toEqual({
+			ok: true,
+			transition: 'skipped'
+		});
 		expect(await trainingSessions.recordSetResult(athlete.id, prescription.id, result)).toEqual(
 			invalid
 		);
@@ -431,9 +432,15 @@ describe('Training Session lifecycle', () => {
 		expect(
 			await trainingSessions.activateSetTarget(athlete.id, prescription.id, target.id)
 		).toEqual(invalid);
-		expect(await trainingSessions.recordSetResult(athlete.id, prescription.id, result)).toEqual(
-			invalid
-		);
+		const recorded = await trainingQueries.get(athlete.id, prescription.id);
+		expect(await trainingSessions.recordSetResult(athlete.id, prescription.id, result)).toEqual({
+			ok: true,
+			transition: 'completed'
+		});
+		expect(await trainingQueries.get(athlete.id, prescription.id)).toEqual(recorded);
+		expect(
+			await trainingSessions.recordSetResult(athlete.id, prescription.id, { ...result, reps: 9 })
+		).toEqual(invalid);
 		expect(await trainingSessions.skipSetTarget(athlete.id, prescription.id, target.id)).toEqual(
 			invalid
 		);

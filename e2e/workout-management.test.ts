@@ -26,6 +26,23 @@ test('an athlete can edit and delete their workout log while other users cannot 
 	await page.getByRole('button', { name: 'Add set' }).click();
 	await expect(page.getByText('Set Target: 8 reps · 70 kg')).toBeVisible();
 
+	const otherTab = await page.context().newPage();
+	await page.getByLabel('Exercise name').fill('Removed elsewhere');
+	await page.getByRole('button', { name: 'Create & add' }).click();
+	await expect(page.locator('article h3')).toHaveCount(2);
+	await otherTab.goto(page.url());
+	await otherTab
+		.locator('article')
+		.nth(1)
+		.getByRole('button', { name: 'Remove', exact: true })
+		.click();
+	await otherTab.getByRole('button', { name: 'Remove exercise' }).click();
+	await expect(otherTab.locator('article h3')).toHaveCount(1);
+	await otherTab.close();
+	await page.getByRole('button', { name: 'Move Removed elsewhere up' }).click();
+	await expect(page.locator('article h3')).toHaveCount(1);
+	await expect(page.getByRole('status')).toHaveText('Prescription Exercise not found.');
+
 	await page.getByText('Edit workout details').click();
 	await page.getByLabel('Workout name').fill('Heavy push updated');
 	await page.getByLabel('Notes', { exact: true }).fill('Updated note');

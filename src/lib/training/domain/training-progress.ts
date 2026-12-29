@@ -141,7 +141,9 @@ export function personalBests<T extends PerformedSet>(history: readonly T[]): T[
 function volumeBars(sets: readonly PerformedSet[], period: Period, today: string) {
 	const weeks = weekCount(period);
 	const weeksPerBar =
-		WEEKS_PER_MARK.find((candidate) => weeks / candidate <= MAX_BARS) ?? WEEKS_PER_MARK.at(-1)!;
+		WEEKS_PER_MARK.find((candidate) => weeks / candidate <= MAX_BARS) ??
+		// Half a century or more: whole years, as many as it takes.
+		52 * Math.ceil(weeks / 52 / MAX_BARS);
 	// Counted back from the end, so the latest bars are always whole.
 	const count = Math.ceil(weeks / weeksPerBar);
 	const totals = new Array<number>(count).fill(0);

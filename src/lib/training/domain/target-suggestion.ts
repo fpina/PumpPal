@@ -69,6 +69,15 @@ function reachesLoad(performed: SetPerformance, wanted: SetPerformance) {
 	return loadKg(performed) >= loadKg(wanted) * (1 - SAME_LOAD);
 }
 
+function isAbove(performed: SetPerformance, warmUp: SetPerformance | null) {
+	return warmUp === null || !reachesLoad(warmUp, performed);
+}
+
+/** Loads have two decimals, which binary fractions cannot add up exactly. */
+function roundLoad(weight: number) {
+	return Math.round(weight * 100) / 100;
+}
+
 /** The sets at the heaviest prescribed load. Lighter ones are warm-ups and are left alone. */
 export function workingSets<T>(sets: readonly T[], targetOf: (set: T) => SetPerformance): T[] {
 	const heaviest = Math.max(0, ...sets.map((set) => loadKg(targetOf(set))));
@@ -85,6 +94,8 @@ function heaviest(sets: SetPerformance[]) {
 
 interface Attempt {
 	target: SetPerformance;
+	/** The heaviest warm-up. At or below it, a working set would become a warm-up itself. */
+	warmUp: SetPerformance | null;
 	setCount: number;
 	/** Every working set reached its reps at its load. */
 	reachedTarget: boolean;
@@ -95,9 +106,16 @@ interface Attempt {
 	oneRepTarget: boolean;
 }
 
+/** Without a Set Result for a working set, a session says nothing about how the exercise went. */
+function wasTrained({ sets }: AttemptedSession) {
+	return workingSets(sets, ({ target }) => target).some(({ result }) => result !== null);
+}
+
 function assess({ sets }: AttemptedSession): Attempt {
 	const working = workingSets(sets, ({ target }) => target);
 	const { target } = working[0];
+	const warmUps = sets.filter((set) => !working.includes(set)).map((set) => set.target);
+	const warmUp = warmUps.length > 0 ? heaviest(warmUps) : null;
 	const results = working.flatMap(({ result }) => (result && result.reps > 0 ? [result] : []));
 	const reachedTarget = working.every(
 		(set) => set.result && set.result.reps >= set.target.reps && reachesLoad(set.result, set.target)
@@ -105,10 +123,14 @@ function assess({ sets }: AttemptedSession): Attempt {
 
 	let load = target;
 	if (reachedTarget && results.length > 0) load = lightest(results);
-	else if (results.length > 0 && !reachesLoad(heaviest(results), target)) load = heaviest(results);
+	else if (results.length > 0) {
+		const lifted = heaviest(results);
+		if (!reachesLoad(lifted, target) && isAbove(lifted, warmUp)) load = lifted;
+	}
 
 	return {
 		target,
+		warmUp,
 		setCount: working.length,
 		reachedTarget,
 		load,
@@ -135,7 +157,7 @@ function increase({ load, target: { reps } }: Attempt, policy: ProgressionPolicy
 	if (weight !== null && step <= weight * policy.maxLoadIncrease) {
 		return {
 			kind: 'increase' as const,
-			target: { reps, weight: weight + step, weightUnit },
+			target: { reps, weight: roundLoad(weight + step), weightUnit },
 			reason: `${completed} at ${weight} ${weightUnit}.`
 		};
 	}
@@ -156,13 +178,18 @@ function increase({ load, target: { reps } }: Attempt, policy: ProgressionPolicy
 	};
 }
 
-function backOff({ load, target: { reps } }: Attempt, policy: ProgressionPolicy) {
+function backOff({ load, warmUp, target: { reps } }: Attempt, policy: ProgressionPolicy) {
 	const { weight, weightUnit } = load;
 	const missed = `Sets fell short of the target ${times(policy.missesBeforeBackOff)} in a row`;
 	const step = policy.loadStep[weightUnit];
-	const lighter = Math.floor(((weight ?? 0) * (1 - policy.backOff)) / step) * step;
-	// Rounding down to a step must not turn a small cut into a large one.
-	if (weight !== null && lighter > 0 && lighter >= weight * (1 - 2 * policy.backOff)) {
+	const lighter = Math.floor(roundLoad((weight ?? 0) * (1 - policy.backOff)) / step) * step;
+	if (
+		weight !== null &&
+		lighter > 0 &&
+		// Rounding down to a step must not turn a small cut into a large one.
+		lighter >= weight * (1 - 2 * policy.backOff) &&
+		isAbove({ ...load, weight: lighter }, warmUp)
+	) {
 		return {
 			kind: 'back_off' as const,
 			target: { reps, weight: lighter, weightUnit },
@@ -189,13 +216,13 @@ export function suggestTarget(
 ): TargetSuggestion {
 	const oldest = addDays(date, -policy.recentDays);
 	const recent = sessions.filter(
-		(session) => session.sets.length > 0 && session.date >= oldest && session.date <= date
+		(session) => session.date >= oldest && session.date <= date && wasTrained(session)
 	);
 	const needed = policy.successesBeforeIncrease;
 	if (recent.length < needed) {
 		return {
 			kind: 'none',
-			reason: `Needs ${needed} finished sessions with this exercise within ${Math.round(policy.recentDays / 7)} weeks. So far: ${recent.length}.`
+			reason: `Needs ${needed} finished sessions with results for this exercise within ${Math.round(policy.recentDays / 7)} weeks. So far: ${recent.length}.`
 		};
 	}
 

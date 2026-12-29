@@ -29,7 +29,7 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 		await addSetForm.getByLabel('Weight').fill(weight);
 		await addSetForm.getByLabel('Rest').fill('2');
 		await addSetForm.getByRole('button', { name: 'Add set' }).click();
-		await expect(page.locator('tbody tr')).toHaveCount(index + 1);
+		await expect(page.locator('.sets li')).toHaveCount(index + 1);
 	}
 
 	await page.getByRole('link', { name: 'Start Training Session' }).click();
@@ -41,6 +41,12 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 	await firstSet.getByRole('button', { name: 'Activate Set Target' }).click();
 	await firstSet.getByLabel('Reps').fill('9');
 	await firstSet.getByLabel('Load').fill('102.5');
+	// The gym's connection drops: nothing typed is lost, and trying again records the set once.
+	await page.context().setOffline(true);
+	await firstSet.getByRole('button', { name: 'Record Set Result' }).click();
+	await expect(firstSet.getByRole('alert')).toContainText('could not be reached');
+	await expect(firstSet.getByLabel('Load')).toHaveValue('102.5');
+	await page.context().setOffline(false);
 	await firstSet.getByRole('button', { name: 'Record Set Result' }).click();
 	await expect(page.getByText('1 / 2 sets complete')).toBeVisible();
 	await expect(page.getByText('Rest timer')).toBeVisible();
@@ -53,6 +59,9 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 	await expect(page.getByText('Rest complete', { exact: true })).toBeVisible({ timeout: 5_000 });
 
 	const secondSet = page.locator('.live-set').nth(1);
+	await page.getByRole('button', { name: 'Start next set' }).click();
+	await expect(secondSet.getByLabel('Reps')).toBeVisible();
+	await expect(page.getByText('Rest complete', { exact: true })).toHaveCount(0);
 	await secondSet.getByRole('button', { name: 'Skip Set Target' }).click();
 	await expect(secondSet.getByText('Skipped', { exact: true })).toBeVisible();
 
