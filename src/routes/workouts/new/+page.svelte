@@ -12,6 +12,8 @@
 	});
 </script>
 
+<svelte:head><title>New workout · PumpPal</title></svelte:head>
+
 <section class="mx-auto max-w-5xl">
 	<a href={resolve('/')} class="back-link">← Back to workouts</a>
 	<div class="mt-5 grid gap-5 lg:grid-cols-[1fr_0.48fr]">

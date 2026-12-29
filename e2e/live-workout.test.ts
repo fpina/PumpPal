@@ -56,11 +56,14 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 	await secondSet.getByRole('button', { name: 'Skip Set Target' }).click();
 	await expect(secondSet.getByText('Skipped', { exact: true })).toBeVisible();
 
+	await page.goto('/');
+	await page.getByRole('link', { name: /Live strength session.*Resume/ }).click();
+	await expect(page).toHaveURL(`${detailUrl}/live`);
 	await page.goto(detailUrl);
 	await expect(page.getByRole('link', { name: 'Resume Training Session' })).toBeVisible();
 	await page.getByRole('link', { name: 'Resume Training Session' }).click();
-	page.once('dialog', (dialog) => dialog.accept());
 	await page.getByRole('button', { name: 'Finish Training Session' }).click();
+	await page.getByRole('button', { name: 'Finish now' }).click();
 	await expect(page.getByRole('heading', { name: 'Session locked.' })).toBeVisible();
 	await expect(page.getByText('1 Training Segment')).toBeVisible();
 
@@ -91,8 +94,8 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 	await expect(
 		page.locator('.live-set').first().getByRole('button', { name: 'Activate Set Target' })
 	).toHaveCount(0);
-	page.once('dialog', (dialog) => dialog.accept());
 	await page.getByRole('button', { name: 'Finish Training Session' }).click();
+	await page.getByRole('button', { name: 'Finish now' }).click();
 	await expect(page.getByText('2 Training Segments')).toBeVisible();
 	await page.goto(detailUrl);
 	await expect(page.getByText('Set Target: 8 reps · 100 kg')).toBeVisible();

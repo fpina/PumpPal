@@ -10,6 +10,7 @@ import {
 	addExerciseSchema,
 	addSetSchema,
 	createExerciseSchema,
+	moveExerciseSchema,
 	repeatWorkoutSchema,
 	setMutationSchema,
 	updateSetSchema,
@@ -525,6 +526,50 @@ export const actions: Actions = {
 			intent: 'deleteSet' as const,
 			success: true,
 			message: 'Set deleted.',
+			errors: {},
+			values: {}
+		};
+	},
+
+	moveExercise: async ({ request, locals }) => {
+		const athleteId = requireAthleteId(locals);
+		const formData = await request.formData();
+		const result = moveExerciseSchema.safeParse({
+			workoutExerciseId: formData.get('workoutExerciseId'),
+			order: formData.get('order')
+		});
+		if (!result.success)
+			return fail(400, {
+				intent: 'moveExercise' as const,
+				success: false,
+				message: 'Invalid position.',
+				errors: {},
+				values: {}
+			});
+		const applied = await applyBuilderCommand(
+			'workout.move_exercise',
+			athleteId,
+			{
+				type: 'move_prescription_exercise',
+				prescriptionExerciseId: result.data.workoutExerciseId,
+				order: result.data.order
+			},
+			{
+				intent: 'moveExercise' as const,
+				errors: {},
+				values: {}
+			},
+			{
+				notFound: 'Prescription Exercise not found.',
+				invalidTransition: 'Finished Workout Prescriptions cannot be edited.',
+				operational: 'Could not move that exercise. Please try again.'
+			}
+		);
+		if (!applied.ok) return applied.response;
+		return {
+			intent: 'moveExercise' as const,
+			success: true,
+			message: 'Exercise moved.',
 			errors: {},
 			values: {}
 		};

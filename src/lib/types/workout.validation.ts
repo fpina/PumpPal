@@ -62,6 +62,10 @@ export const workoutExerciseMutationSchema = z.object({
 	workoutExerciseId: z.coerce.number().int().positive('Prescription Exercise is required.')
 });
 
+export const moveExerciseSchema = workoutExerciseMutationSchema.extend({
+	order: z.coerce.number().int().positive('Choose a valid position.')
+});
+
 export const setMutationSchema = z.object({
 	setId: z.coerce.number().int().positive('Set is required.')
 });

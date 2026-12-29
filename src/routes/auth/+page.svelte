@@ -4,6 +4,8 @@
 	let { form } = $props();
 </script>
 
+<svelte:head><title>Sign in · PumpPal</title></svelte:head>
+
 <section class="surface mx-auto grid max-w-5xl overflow-hidden lg:grid-cols-[1.05fr_0.95fr]">
 	<div
 		class="sport-stripe relative hidden min-h-[650px] flex-col justify-between bg-[#0d1d16] p-10 lg:flex"

@@ -37,8 +37,8 @@ test('an Athlete sees Previous Performance beside every set and how a result com
 	await firstSet.getByRole('button', { name: 'Record Set Result' }).click();
 	await expect(firstSet.getByText('Set Result')).toBeVisible();
 	await expect(page.getByText(/New best/)).toHaveCount(0);
-	page.once('dialog', (dialog) => dialog.accept());
 	await page.getByRole('button', { name: 'Finish Training Session' }).click();
+	await page.getByRole('button', { name: 'Finish now' }).click();
 	await page.getByRole('link', { name: '← Workout details' }).click();
 
 	await page.getByRole('button', { name: 'Repeat workout' }).click();
