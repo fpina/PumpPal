@@ -4,6 +4,13 @@
 	import { currentWorkoutDate, formatWorkoutDate } from '$lib/workout-date';
 	import { onMount } from 'svelte';
 
+	const stateLabels = {
+		planned: 'Planned',
+		active: 'Active',
+		completed: 'Complete',
+		skipped: 'Skipped'
+	};
+
 	let { data, form } = $props();
 	let repeating = $state(false);
 	let repeatDate = $state('');
@@ -49,13 +56,13 @@
 				</a>
 				<div class="flex flex-wrap gap-7">
 					<div class="metric">
-						<strong>{data.workout.workoutExercises.length}</strong><span
-							>{data.workout.workoutExercises.length === 1 ? 'Exercise' : 'Exercises'}</span
+						<strong>{data.workout.exercises.length}</strong><span
+							>{data.workout.exercises.length === 1 ? 'Exercise' : 'Exercises'}</span
 						>
 					</div>
 					<div class="metric !border-[#3ee8cf]">
 						<strong
-							>{data.workout.workoutExercises.reduce(
+							>{data.workout.exercises.reduce(
 								(count, entry) => count + entry.sets.length,
 								0
 							)}</strong
@@ -97,11 +104,11 @@
 			This Training Session has historical results. Its Workout Prescription and Set Results are
 			locked; reopening only appends active time.
 		</p>
-	{:else if data.workout.sessionStatus === 'active'}
+	{:else if data.workout.lifecycle === 'active'}
 		<p class="status-message !border-[#3ee8cf]/25 !bg-[#3ee8cf]/8 !text-[#6ff5df]">
 			This Training Session is active. You can leave this page and resume without losing its timer.
 		</p>
-	{:else if data.workout.sessionStatus === 'finished'}
+	{:else if data.workout.lifecycle === 'finished'}
 		<p class="status-message">
 			This session is finished and editing is locked. Reopen it from live training to make changes.
 		</p>
@@ -148,7 +155,7 @@
 					<button type="submit" class="button-primary">Save workout</button>
 				</div>
 			</form>
-			{#if data.workout.sessionStatus !== 'finished'}
+			{#if data.workout.lifecycle !== 'finished'}
 				<form
 					method="POST"
 					action="?/deleteWorkout"
@@ -191,7 +198,7 @@
 			>
 		</div>
 
-		{#if data.workout.workoutExercises.length === 0}
+		{#if data.workout.exercises.length === 0}
 			<div class="surface flex flex-col items-center px-6 py-12 text-center">
 				<span class="grid size-14 place-items-center rounded-2xl bg-[#c8ff3d]/8 text-[#c8ff3d]"
 					><svg
@@ -208,7 +215,7 @@
 			</div>
 		{/if}
 
-		{#each data.workout.workoutExercises as workoutExercise, exerciseIndex (workoutExercise.id)}
+		{#each data.workout.exercises as workoutExercise, exerciseIndex (workoutExercise.id)}
 			<article class="surface overflow-hidden">
 				<header
 					class="flex flex-wrap items-center justify-between gap-4 border-b border-white/6 bg-white/[0.018] px-5 py-5 sm:px-7"
@@ -276,15 +283,15 @@
 													? `${exerciseSet.weight} ${exerciseSet.weightUnit}`
 													: 'Bodyweight'}</td
 											><td class="px-4 py-3.5 text-[#b1c0b8]"
-												>{exerciseSet.actualReps !== null
-													? `Set Result: ${exerciseSet.actualReps} reps · ${exerciseSet.actualWeight !== null ? `${exerciseSet.actualWeight} ${exerciseSet.actualWeightUnit}` : 'Bodyweight'}`
+												>{exerciseSet.result
+													? `Set Result: ${exerciseSet.result.reps} reps · ${exerciseSet.result.weight !== null ? `${exerciseSet.result.weight} ${exerciseSet.result.weightUnit}` : 'Bodyweight'}`
 													: 'Set Result: —'}</td
 											><td class="px-4 py-3.5 text-[#82958c]"
-												>{exerciseSet.restTimeSeconds ? `${exerciseSet.restTimeSeconds}s` : '—'}</td
+												>{exerciseSet.restSeconds ? `${exerciseSet.restSeconds}s` : '—'}</td
 											><td class="px-4 py-3.5"
 												><span
-													class={`rounded-full px-2.5 py-1 text-[0.65rem] font-extrabold uppercase tracking-wider ${exerciseSet.completed ? 'bg-[#c8ff3d]/8 text-[#c8ff3d]' : 'bg-white/5 text-[#71847a]'}`}
-													>{exerciseSet.completed ? 'Complete' : 'Planned'}</span
+													class={`rounded-full px-2.5 py-1 text-[0.65rem] font-extrabold uppercase tracking-wider ${exerciseSet.state === 'completed' ? 'bg-[#c8ff3d]/8 text-[#c8ff3d]' : 'bg-white/5 text-[#71847a]'}`}
+													>{stateLabels[exerciseSet.state]}</span
 												></td
 											>
 											<td class="px-4 py-3.5"
@@ -376,7 +383,7 @@
 																	type="number"
 																	name="restTimeSeconds"
 																	min="0"
-																	value={exerciseSet.restTimeSeconds ?? ''}
+																	value={exerciseSet.restSeconds ?? ''}
 																/>
 															</div>
 															<button type="submit" class="button-primary self-end">Save set</button
@@ -525,7 +532,7 @@
 						<p class="mt-0.5 text-xs text-[#74877e]">Reuse a movement you already know.</p>
 					</div>
 				</div>
-				<input type="hidden" name="order" value={data.workout.workoutExercises.length + 1} />
+				<input type="hidden" name="order" value={data.workout.exercises.length + 1} />
 				<div class="mt-5">
 					<label for="exerciseId" class="field-label">Choose exercise</label><select
 						id="exerciseId"
@@ -582,7 +589,7 @@
 						<p class="mt-0.5 text-xs text-[#74877e]">Private to your Exercise Catalog.</p>
 					</div>
 				</div>
-				<input type="hidden" name="order" value={data.workout.workoutExercises.length + 1} />
+				<input type="hidden" name="order" value={data.workout.exercises.length + 1} />
 				<div class="mt-5">
 					<label for="newExerciseName" class="field-label">Exercise name</label><input
 						id="newExerciseName"

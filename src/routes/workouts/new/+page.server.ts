@@ -1,5 +1,5 @@
 import { logOperationalFailure } from '$lib/server/operational-log';
-import { workoutBuilder } from '$lib/server/services/workout-builder';
+import { workoutBuilder } from '$lib/server/training';
 import { requireAthleteId } from '$lib/server/workout-route';
 import { createWorkoutSchema } from '$lib/types/workout.validation';
 import { fail, redirect } from '@sveltejs/kit';
@@ -36,7 +36,7 @@ export const actions: Actions = {
 				type: 'create_prescription',
 				...result.data
 			});
-			if (!outcome.ok || outcome.command !== 'create_prescription') {
+			if (!outcome.ok) {
 				throw new Error('Workout Builder rejected a validated creation command.');
 			}
 			workoutId = outcome.prescriptionId;

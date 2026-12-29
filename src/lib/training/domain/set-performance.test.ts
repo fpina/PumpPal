@@ -6,7 +6,7 @@ import {
 	personalBestKind,
 	type SetPerformance,
 	type WeightUnit
-} from './set-comparison';
+} from './set-performance';
 
 const performed = (
 	reps: number,

@@ -63,6 +63,8 @@ Performance visualization and intelligent workout suggestions remain future work
 
 ## Project Structure
 
+- `src/lib/training/`: Training rules (`domain/`), commands (`application/`), and PostgreSQL adapters (`infrastructure/`). See [ADR 0007](docs/adr/0007-separate-prescription-and-session-aggregates.md).
+- `src/lib/server/training/`: Connects the training modules to the database and clock.
 - `src/lib/server/db/`: Drizzle ORM setup (schema, database connection).
 - `src/routes/`: SvelteKit routes defining the application pages and API endpoints.
 - `drizzle/`: Authoritative versioned Drizzle migrations.

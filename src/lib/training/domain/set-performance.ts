@@ -2,9 +2,22 @@ export type WeightUnit = 'kg' | 'lb';
 
 /** The reps and load of one Set Target or Set Result. A null weight means bodyweight. */
 export interface SetPerformance {
-	reps: number;
-	weight: number | null;
-	weightUnit: WeightUnit;
+	readonly reps: number;
+	readonly weight: number | null;
+	readonly weightUnit: WeightUnit;
+}
+
+/** Creates only valid values, whatever the caller checked beforehand. */
+export function setPerformance(
+	reps: number,
+	weight: number | null | undefined,
+	weightUnit: WeightUnit | null | undefined
+): SetPerformance {
+	if (!Number.isInteger(reps) || reps < 0) throw new RangeError('Reps must be a whole number.');
+	if (weight != null && !(Number.isFinite(weight) && weight >= 0)) {
+		throw new RangeError('Load cannot be negative.');
+	}
+	return { reps, weight: weight ?? null, weightUnit: weightUnit ?? 'kg' };
 }
 
 export interface SetComparison {
@@ -14,15 +27,15 @@ export interface SetComparison {
 
 export type PersonalBestKind = 'load' | 'reps' | 'estimated_max';
 
-const KG_PER_LB = 0.45359237;
+export const KG_PER_LB = 0.45359237;
 // Converting between kg and lb rarely lands on an exact plate, so 185 lb and 83.9 kg count as equal.
 const MIXED_UNIT_TOLERANCE_KG = 0.1;
 
-function toKg(weight: number, unit: WeightUnit) {
+export function toKg(weight: number, unit: WeightUnit) {
 	return unit === 'lb' ? weight * KG_PER_LB : weight;
 }
 
-function fromKg(kilograms: number, unit: WeightUnit) {
+export function fromKg(kilograms: number, unit: WeightUnit) {
 	return unit === 'lb' ? kilograms / KG_PER_LB : kilograms;
 }
 
@@ -43,7 +56,7 @@ function loadDifference(now: SetPerformance, before: SetPerformance) {
 }
 
 /** Estimated one-rep max in kg, using the Epley formula. */
-function estimatedMaxKg({ reps, weight, weightUnit }: SetPerformance) {
+export function estimatedMaxKg({ reps, weight, weightUnit }: SetPerformance) {
 	if (reps === 0 || weight === null) return 0;
 	const kilograms = toKg(weight, weightUnit);
 	return reps === 1 ? kilograms : kilograms * (1 + reps / 30);

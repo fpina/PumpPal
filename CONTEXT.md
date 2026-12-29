@@ -28,6 +28,10 @@ _Avoid_: Workout exercise, junction entry
 The reps and load an Athlete actually performs for a Set Target.
 _Avoid_: Actual set, completed set
 
+**Set Progress**:
+Where one Set Target stands within a Training Session: planned, active, completed, or skipped. It belongs to the session, never to the prescription.
+_Avoid_: Set status, completed flag
+
 **Previous Performance**:
 The Set Results of an exercise from the most recent earlier Training Session in which the Athlete performed it, matched set by set with the current session.
 _Avoid_: Last workout, history
@@ -57,7 +61,7 @@ A typed result from a Training Session command: either a named successful transi
 _Avoid_: Generic domain exception, form error
 
 **Workout Builder**:
-The server module that owns Workout Prescription creation, editing, repetition, Prescription Exercise and Set Target management, ownership checks, editability, and transaction boundaries.
+The application module that runs every command on a Workout Prescription: creation, editing, repetition, deletion, and Prescription Exercise and Set Target management.
 _Avoid_: Workout service, route action service
 
 **Builder Command Outcome**:
@@ -65,7 +69,7 @@ A typed result from a Workout Builder command: either a named success or a meani
 _Avoid_: Generic domain exception, form error
 
 **Session Capability**:
-A stable statement from the Training Session module describing an action currently available to an Athlete, such as starting, finishing, reopening, or completing a Set Target.
+A stable statement from the training read model describing an action currently available to an Athlete, such as starting, finishing, completing a Set Target, or editing the Workout Prescription.
 _Avoid_: UI state guess, route permission
 
 **Exercise Catalog**:

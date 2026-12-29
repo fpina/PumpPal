@@ -5,9 +5,8 @@
 	import {
 		formatConvertedLoad,
 		formatSetPerformance,
-		type PersonalBestKind,
-		type WeightUnit
-	} from '$lib/set-comparison';
+		type PersonalBestKind
+	} from '$lib/training/domain/set-performance';
 	import { formatWorkoutDate } from '$lib/workout-date';
 	import { onMount } from 'svelte';
 
@@ -23,20 +22,20 @@
 	let previousRest = $state(0);
 
 	const elapsed = $derived(
-		data.workout.sessionStatus === 'finished'
+		data.workout.lifecycle === 'finished'
 			? (data.workout.durationSeconds ?? 0)
-			: activeDurationSeconds(data.workout.durationSeconds, data.workout.activeStartedAt, now)
+			: activeDurationSeconds(data.workout.durationSeconds, data.workout.activeSince, now)
 	);
 	const restRemaining = $derived(remainingRestSeconds(data.workout.restEndsAt, now));
 	const completedCount = $derived(
-		data.workout.workoutExercises.reduce(
+		data.workout.exercises.reduce(
 			(total, entry) =>
-				total + entry.sets.filter((entrySet) => entrySet.status === 'completed').length,
+				total + entry.sets.filter((entrySet) => entrySet.state === 'completed').length,
 			0
 		)
 	);
 	const totalSets = $derived(
-		data.workout.workoutExercises.reduce((total, entry) => total + entry.sets.length, 0)
+		data.workout.exercises.reduce((total, entry) => total + entry.sets.length, 0)
 	);
 
 	$effect(() => {
@@ -119,8 +118,8 @@
 				sets.
 			</p>
 			<p>
-				{data.workout.trainingSegments.length}
-				{data.workout.trainingSegments.length === 1 ? 'Training Segment' : 'Training Segments'}
+				{data.workout.segmentCount}
+				{data.workout.segmentCount === 1 ? 'Training Segment' : 'Training Segments'}
 			</p>
 			{#if data.workout.capabilities.canReopen}
 				<form method="POST" action="?/reopen" use:enhance>
@@ -131,7 +130,7 @@
 		</section>
 	{:else}
 		<main class="exercise-stack">
-			{#each data.workout.workoutExercises as workoutExercise, exerciseIndex (workoutExercise.id)}
+			{#each data.workout.exercises as workoutExercise, exerciseIndex (workoutExercise.id)}
 				<section class="live-exercise surface">
 					<header>
 						<span>{String(exerciseIndex + 1).padStart(2, '0')}</span>
@@ -139,7 +138,7 @@
 							<p class="muscle-group">{workoutExercise.exercise.muscleGroup || 'Exercise'}</p>
 							<h2>{workoutExercise.exercise.name}</h2>
 							{#if data.performance}
-								{@const lastPerformed = data.performance.lastPerformed[workoutExercise.exerciseId]}
+								{@const lastPerformed = data.performance.lastPerformed[workoutExercise.exercise.id]}
 								<p class="last-performed">
 									{lastPerformed
 										? `Last trained ${formatWorkoutDate(lastPerformed)}`
@@ -156,24 +155,16 @@
 							{@const target = {
 								reps: exerciseSet.reps,
 								weight: exerciseSet.weight,
-								weightUnit: exerciseSet.weightUnit as WeightUnit
+								weightUnit: exerciseSet.weightUnit
 							}}
-							{@const result =
-								exerciseSet.status === 'completed' && exerciseSet.actualReps !== null
-									? {
-											reps: exerciseSet.actualReps,
-											weight: exerciseSet.actualWeight,
-											weightUnit: exerciseSet.actualWeightUnit as WeightUnit
-										}
-									: null}
+							{@const result = exerciseSet.result}
 							{@const convertedLoad = history?.previous
 								? formatConvertedLoad(history.previous, (result ?? target).weightUnit)
 								: null}
-							<article class={`live-set status-${exerciseSet.status}`}>
+							<article class={`live-set status-${exerciseSet.state}`}>
 								<div class="set-summary">
 									<span class="set-number"
-										>{exerciseSet.setNumber}<span class="sr-only">, {exerciseSet.status}</span
-										></span
+										>{exerciseSet.setNumber}<span class="sr-only">, {exerciseSet.state}</span></span
 									>
 									<div class="last-time">
 										<span>Last time</span>
@@ -194,13 +185,13 @@
 										{:else}
 											<span>Set Target</span>
 											<strong>{formatSetPerformance(target)}</strong>
-											<small>{exerciseSet.restTimeSeconds ?? 0}s rest</small>
+											<small>{exerciseSet.restSeconds ?? 0}s rest</small>
 										{/if}
 									</div>
 								</div>
-								{#if exerciseSet.status === 'skipped' || history?.comparison || history?.personalBest}
+								{#if exerciseSet.state === 'skipped' || history?.comparison || history?.personalBest}
 									<div class="set-feedback">
-										{#if exerciseSet.status === 'skipped'}<span>Skipped</span>{/if}
+										{#if exerciseSet.state === 'skipped'}<span>Skipped</span>{/if}
 										{#if history?.comparison}
 											<span class={`comparison-${history.comparison.direction}`}
 												>{history.comparison.label}</span
@@ -248,7 +239,7 @@
 												<input type="hidden" name="setId" value={exerciseSet.id} /><button
 													type="submit"
 													class="button-primary"
-													>{exerciseSet.status === 'skipped'
+													>{exerciseSet.state === 'skipped'
 														? 'Restore & start'
 														: 'Activate Set Target'}</button
 												>

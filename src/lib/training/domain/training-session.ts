@@ -1,0 +1,219 @@
+import type { SetPerformance } from './set-performance';
+
+export type SessionLifecycle = 'planned' | 'active' | 'finished';
+
+/** Where one Set Target stands within one Training Session. */
+export type SetProgressState = 'planned' | 'active' | 'completed' | 'skipped';
+
+export interface SetResult extends SetPerformance {
+	readonly completedAt: Date;
+}
+
+export interface SetProgress {
+	readonly setTargetId: number;
+	readonly restSeconds: number | null;
+	readonly state: SetProgressState;
+	readonly result: SetResult | null;
+}
+
+export interface TrainingSegment {
+	readonly startedAt: Date;
+	readonly finishedAt: Date | null;
+	readonly durationSeconds: number | null;
+}
+
+/**
+ * One Athlete's performance of a Workout Prescription. Values are immutable: every command returns
+ * the resulting session, or says why it is not allowed.
+ */
+export interface TrainingSession {
+	readonly lifecycle: SessionLifecycle;
+	readonly startedAt: Date | null;
+	/** The first finish. Reopening never rewrites it. */
+	readonly finishedAt: Date | null;
+	/** Active time of every closed Training Segment. */
+	readonly durationSeconds: number;
+	readonly restEndsAt: Date | null;
+	readonly segments: readonly TrainingSegment[];
+	readonly sets: readonly SetProgress[];
+}
+
+export type SessionRejection = 'not_found' | 'invalid_transition';
+
+export type SessionDecision<T extends string> =
+	| { ok: true; transition: T; session: TrainingSession }
+	| { ok: false; code: SessionRejection };
+
+const rejected = (code: SessionRejection) => ({ ok: false, code }) as const;
+
+function accepted<T extends string>(transition: T, session: TrainingSession) {
+	return { ok: true, transition, session } as const;
+}
+
+export function plannedSession(
+	targets: readonly { setTargetId: number; restSeconds: number | null }[]
+): TrainingSession {
+	return {
+		lifecycle: 'planned',
+		startedAt: null,
+		finishedAt: null,
+		durationSeconds: 0,
+		restEndsAt: null,
+		segments: [],
+		sets: targets.map((target) => ({ ...target, state: 'planned', result: null }))
+	};
+}
+
+/** When the running Training Segment began, or null when the session is not active. */
+export function activeSince(session: Pick<TrainingSession, 'segments'>) {
+	return session.segments.find(({ finishedAt }) => finishedAt === null)?.startedAt ?? null;
+}
+
+const openSegment = (startedAt: Date): TrainingSegment => ({
+	startedAt,
+	finishedAt: null,
+	durationSeconds: null
+});
+
+const returnActiveToPlanned = (sets: readonly SetProgress[]) =>
+	sets.map((entry) => (entry.state === 'active' ? { ...entry, state: 'planned' as const } : entry));
+
+function replaceSet(sets: readonly SetProgress[], replacement: SetProgress) {
+	return sets.map((entry) => (entry.setTargetId === replacement.setTargetId ? replacement : entry));
+}
+
+export function start(session: TrainingSession, at: Date): SessionDecision<'started' | 'resumed'> {
+	if (session.lifecycle === 'active') return accepted('resumed', session);
+	if (session.lifecycle === 'finished') return rejected('invalid_transition');
+	return accepted('started', {
+		...session,
+		lifecycle: 'active',
+		startedAt: at,
+		segments: [openSegment(at)]
+	});
+}
+
+export function finish(session: TrainingSession, at: Date): SessionDecision<'finished'> {
+	if (session.lifecycle !== 'active') return rejected('invalid_transition');
+	const since = activeSince(session);
+	if (!since) throw new Error('Active Training Session has no open Training Segment.');
+
+	// A clock that moved backwards must not produce negative time.
+	const finishedAt = new Date(Math.max(at.getTime(), since.getTime()));
+	const durationSeconds = Math.floor((finishedAt.getTime() - since.getTime()) / 1000);
+	return accepted('finished', {
+		...session,
+		lifecycle: 'finished',
+		finishedAt: session.finishedAt ?? finishedAt,
+		durationSeconds: session.durationSeconds + durationSeconds,
+		restEndsAt: null,
+		segments: session.segments.map((segment) =>
+			segment.finishedAt === null ? { ...segment, finishedAt, durationSeconds } : segment
+		),
+		sets: returnActiveToPlanned(session.sets)
+	});
+}
+
+export function reopen(session: TrainingSession, at: Date): SessionDecision<'reopened'> {
+	if (session.lifecycle !== 'finished') return rejected('invalid_transition');
+	return accepted('reopened', {
+		...session,
+		lifecycle: 'active',
+		restEndsAt: null,
+		segments: [...session.segments, openSegment(at)]
+	});
+}
+
+function findSet(session: TrainingSession, setTargetId: number) {
+	if (session.lifecycle !== 'active') return rejected('invalid_transition');
+	const progress = session.sets.find((entry) => entry.setTargetId === setTargetId);
+	return progress ? ({ ok: true, progress } as const) : rejected('not_found');
+}
+
+export function activateSetTarget(
+	session: TrainingSession,
+	setTargetId: number
+): SessionDecision<'activated'> {
+	const found = findSet(session, setTargetId);
+	if (!found.ok) return found;
+	if (found.progress.state === 'completed') return rejected('invalid_transition');
+	if (found.progress.state === 'active') return accepted('activated', session);
+	return accepted('activated', {
+		...session,
+		sets: replaceSet(returnActiveToPlanned(session.sets), { ...found.progress, state: 'active' })
+	});
+}
+
+export function recordSetResult(
+	session: TrainingSession,
+	setTargetId: number,
+	performance: SetPerformance,
+	at: Date
+): SessionDecision<'completed'> {
+	const found = findSet(session, setTargetId);
+	if (!found.ok) return found;
+	const { progress } = found;
+	if (progress.state !== 'active') return rejected('invalid_transition');
+	return accepted('completed', {
+		...session,
+		restEndsAt: progress.restSeconds ? new Date(at.getTime() + progress.restSeconds * 1000) : null,
+		sets: replaceSet(session.sets, {
+			...progress,
+			state: 'completed',
+			result: { ...performance, completedAt: at }
+		})
+	});
+}
+
+export function skipSetTarget(
+	session: TrainingSession,
+	setTargetId: number
+): SessionDecision<'skipped'> {
+	const found = findSet(session, setTargetId);
+	if (!found.ok) return found;
+	const { state } = found.progress;
+	if (state === 'completed' || state === 'skipped') return rejected('invalid_transition');
+	return accepted('skipped', {
+		...session,
+		sets: replaceSet(session.sets, { ...found.progress, state: 'skipped' })
+	});
+}
+
+export function dismissRest(session: TrainingSession): SessionDecision<'rest_dismissed'> {
+	if (session.lifecycle !== 'active') return rejected('invalid_transition');
+	return accepted('rest_dismissed', { ...session, restEndsAt: null });
+}
+
+export interface SessionCapabilities {
+	canStart: boolean;
+	canResume: boolean;
+	canFinish: boolean;
+	canReopen: boolean;
+}
+
+export function sessionCapabilities(lifecycle: SessionLifecycle): SessionCapabilities {
+	return {
+		canStart: lifecycle === 'planned',
+		canResume: lifecycle === 'active',
+		canFinish: lifecycle === 'active',
+		canReopen: lifecycle === 'finished'
+	};
+}
+
+export interface SetProgressCapabilities {
+	canActivate: boolean;
+	canComplete: boolean;
+	canSkip: boolean;
+}
+
+export function setProgressCapabilities(
+	lifecycle: SessionLifecycle,
+	state: SetProgressState
+): SetProgressCapabilities {
+	const active = lifecycle === 'active';
+	return {
+		canActivate: active && (state === 'planned' || state === 'skipped'),
+		canComplete: active && state === 'active',
+		canSkip: active && (state === 'planned' || state === 'active')
+	};
+}

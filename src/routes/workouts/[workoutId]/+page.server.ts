@@ -1,9 +1,9 @@
-import {
-	workoutBuilder,
-	type WorkoutBuilderCommand,
-	type WorkoutBuilderOutcome
-} from '$lib/server/services/workout-builder';
-import { trainingSession } from '$lib/server/services/training-session';
+import { trainingQueries, workoutBuilder } from '$lib/server/training';
+import type {
+	WorkoutBuilderCommand,
+	WorkoutBuilderRejection
+} from '$lib/training/application/workout-builder';
+import type { AthleteId } from '$lib/training/domain/athlete-id';
 import { logOperationalFailure } from '$lib/server/operational-log';
 import { positiveRouteId, requireAthleteId } from '$lib/server/workout-route';
 import {
@@ -21,8 +21,6 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { randomUUID } from 'node:crypto';
 import type { Actions, PageServerLoad } from './$types';
 
-type BuilderRejection = Extract<WorkoutBuilderOutcome, { ok: false }>;
-
 interface BuilderFailureMessages {
 	notFound: string;
 	invalidTransition: string;
@@ -30,11 +28,14 @@ interface BuilderFailureMessages {
 	operational: string;
 }
 
-function builderRejectionStatus(outcome: BuilderRejection) {
+function builderRejectionStatus(outcome: WorkoutBuilderRejection) {
 	return outcome.code === 'not_found' ? 404 : 409;
 }
 
-function builderRejectionMessage(outcome: BuilderRejection, messages: BuilderFailureMessages) {
+function builderRejectionMessage(
+	outcome: WorkoutBuilderRejection,
+	messages: BuilderFailureMessages
+) {
 	switch (outcome.code) {
 		case 'not_found':
 			return messages.notFound;
@@ -45,10 +46,13 @@ function builderRejectionMessage(outcome: BuilderRejection, messages: BuilderFai
 	}
 }
 
-async function applyBuilderCommand<T extends Record<string, unknown>>(
+async function applyBuilderCommand<
+	K extends WorkoutBuilderCommand['type'],
+	T extends Record<string, unknown>
+>(
 	operation: string,
-	athleteId: string,
-	command: WorkoutBuilderCommand,
+	athleteId: AthleteId,
+	command: WorkoutBuilderCommand<K>,
 	failureData: T,
 	messages: BuilderFailureMessages
 ) {
@@ -88,8 +92,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	let availableExercises;
 	try {
 		[workout, availableExercises] = await Promise.all([
-			trainingSession.get(athleteId, workoutId),
-			workoutBuilder.listAvailableExercises(athleteId)
+			trainingQueries.get(athleteId, workoutId),
+			trainingQueries.listAvailableExercises(athleteId)
 		]);
 	} catch (cause) {
 		logOperationalFailure('workout.load', cause);
@@ -147,11 +151,7 @@ export const actions: Actions = {
 			}
 		);
 		if (!applied.ok) return applied.response;
-		const outcome = applied.outcome;
-		if (outcome.command !== 'repeat_prescription') {
-			throw new Error('Workout Builder returned the wrong command outcome.');
-		}
-		throw redirect(303, `/workouts/${outcome.prescriptionId}`);
+		throw redirect(303, `/workouts/${applied.outcome.prescriptionId}`);
 	},
 	updateWorkout: async ({ request, locals, params }) => {
 		const athleteId = requireAthleteId(locals);
@@ -400,7 +400,7 @@ export const actions: Actions = {
 				reps: result.data.reps,
 				weight: result.data.weight,
 				weightUnit: result.data.weightUnit,
-				restTimeSeconds: result.data.restTimeSeconds
+				restSeconds: result.data.restTimeSeconds
 			},
 			{
 				intent: 'addSet' as const,
@@ -468,7 +468,7 @@ export const actions: Actions = {
 				reps: result.data.reps,
 				weight: result.data.weight,
 				weightUnit: result.data.weightUnit,
-				restTimeSeconds: result.data.restTimeSeconds
+				restSeconds: result.data.restTimeSeconds
 			},
 			{
 				intent: 'updateSet' as const,

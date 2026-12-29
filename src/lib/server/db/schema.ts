@@ -15,9 +15,7 @@ import {
 	type AnyPgColumn
 } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
-
-export type WorkoutSessionStatus = 'planned' | 'active' | 'finished';
-export type WorkoutSetStatus = 'planned' | 'active' | 'completed' | 'skipped';
+import type { WeightUnit } from '../../training/domain/set-performance';
 
 // --- Users ---
 export const user = pgTable('user', {
@@ -29,11 +27,6 @@ export const user = pgTable('user', {
 	createdAt: timestamp('created_at').notNull(),
 	updatedAt: timestamp('updated_at').notNull()
 });
-
-export const usersRelations = relations(user, ({ many }) => ({
-	workouts: many(workout),
-	customExercises: many(exercise)
-}));
 
 export type User = typeof user.$inferSelect;
 
@@ -103,189 +96,169 @@ export const exercise = pgTable(
 	]
 );
 
-export const exercisesRelations = relations(exercise, ({ one, many }) => ({
-	owner: one(user, {
-		fields: [exercise.ownerId],
-		references: [user.id]
-	}),
-	workoutExercises: many(workoutExercise)
-}));
-
 export type Exercise = typeof exercise.$inferSelect;
-// --- Workouts ---
-// Represents a single workout session for a user
-export const workout = pgTable(
-	'workout',
+
+// --- Workout Prescriptions ---
+// What an Athlete intends to perform. Nothing here records what happened.
+export const workoutPrescription = pgTable(
+	'workout_prescription',
 	{
 		id: serial('id').primaryKey(),
-		userId: text('user_id')
+		athleteId: text('athlete_id')
 			.notNull()
-			.references(() => user.id, { onDelete: 'cascade' }), // Link to the user
-		name: varchar('name', { length: 255 }), // Optional name like "Monday Chest Day"
+			.references(() => user.id, { onDelete: 'cascade' }),
+		name: varchar('name', { length: 255 }),
 		date: date('date', { mode: 'string' }).notNull(),
-		notes: text('notes'), // General notes for the workout session
+		notes: text('notes'),
 		repeatToken: text('repeat_token'),
-		repeatedFromWorkoutId: integer('repeated_from_workout_id').references(
-			(): AnyPgColumn => workout.id,
+		repeatedFromId: integer('repeated_from_id').references(
+			(): AnyPgColumn => workoutPrescription.id,
 			{ onDelete: 'set null' }
 		),
-		sessionStatus: varchar('session_status', { length: 20 })
-			.$type<WorkoutSessionStatus>()
-			.default('planned')
-			.notNull(),
-		startedAt: timestamp('started_at', { withTimezone: true }),
-		activeStartedAt: timestamp('active_started_at', { withTimezone: true }),
-		finishedAt: timestamp('finished_at', { withTimezone: true }),
-		durationSeconds: integer('duration_seconds'),
-		restEndsAt: timestamp('rest_ends_at', { withTimezone: true }),
-		createdAt: timestamp('created_at').defaultNow().notNull()
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
 	},
 	(table) => [
-		uniqueIndex('workout_repeat_token_unique').on(table.repeatToken),
-		index('workout_user_date_id_idx').on(table.userId, table.date.desc(), table.id.desc()),
-		check(
-			'workout_session_status_check',
-			sql`${table.sessionStatus} in ('planned', 'active', 'finished')`
-		),
-		check(
-			'workout_active_started_at_check',
-			sql`(${table.sessionStatus} = 'active') = (${table.activeStartedAt} is not null)`
+		uniqueIndex('workout_prescription_repeat_token_unique').on(table.repeatToken),
+		index('workout_prescription_athlete_date_idx').on(
+			table.athleteId,
+			table.date.desc(),
+			table.id.desc()
 		)
 	]
 );
 
-export const workoutsRelations = relations(workout, ({ one, many }) => ({
-	user: one(user, {
-		fields: [workout.userId],
-		references: [user.id]
-	}),
-	workoutExercises: many(workoutExercise),
-	trainingSegments: many(trainingSegment)
-}));
-
-export type Workout = typeof workout.$inferSelect;
-
-// --- Workout Exercises ---
-// Junction table: Links specific exercises performed within a workout session
-export const workoutExercise = pgTable(
-	'workout_exercise',
+// Positions are contiguous within a prescription; see the deferred trigger in migration 0015.
+export const prescriptionExercise = pgTable(
+	'prescription_exercise',
 	{
 		id: serial('id').primaryKey(),
-		workoutId: integer('workout_id')
+		prescriptionId: integer('prescription_id')
 			.notNull()
-			.references(() => workout.id, { onDelete: 'cascade' }),
+			.references(() => workoutPrescription.id, { onDelete: 'cascade' }),
+		// Checked at commit in the database, so deleting an Athlete can remove both sides in any order.
 		exerciseId: integer('exercise_id')
 			.notNull()
-			.references(() => exercise.id, { onDelete: 'restrict' }), // Prevent deleting an exercise if it's used in logs
-		order: integer('order').notNull(),
-		notes: text('notes') // Specific notes for this exercise in this workout
+			.references(() => exercise.id, { onDelete: 'no action' }),
+		position: integer('position').notNull(),
+		notes: text('notes')
 	},
 	(table) => [
-		unique('workout_exercise_order_unique').on(table.workoutId, table.order),
-		check('workout_exercise_order_positive_check', sql`${table.order} > 0`)
+		// Deferrable in the database, which Drizzle cannot express.
+		unique('prescription_exercise_position_unique').on(table.prescriptionId, table.position),
+		index('prescription_exercise_exercise_idx').on(table.exerciseId),
+		check('prescription_exercise_position_positive_check', sql`${table.position} > 0`)
 	]
 );
 
-export const workoutExercisesRelations = relations(workoutExercise, ({ one, many }) => ({
-	workout: one(workout, {
-		fields: [workoutExercise.workoutId],
-		references: [workout.id]
-	}),
-	exercise: one(exercise, {
-		fields: [workoutExercise.exerciseId],
-		references: [exercise.id]
-	}),
-	sets: many(set)
-}));
-
-export type WorkoutExercise = typeof workoutExercise.$inferSelect;
-// --- Sets ---
-// Represents a single set performed for a specific exercise within a workout
-export const set = pgTable(
-	'set',
+export const setTarget = pgTable(
+	'set_target',
 	{
 		id: serial('id').primaryKey(),
-		workoutExerciseId: integer('workout_exercise_id')
+		prescriptionExerciseId: integer('prescription_exercise_id')
 			.notNull()
-			.references(() => workoutExercise.id, { onDelete: 'cascade' }),
-		setNumber: integer('set_number').notNull(), // e.g., 1, 2, 3
+			.references(() => prescriptionExercise.id, { onDelete: 'cascade' }),
+		setNumber: integer('set_number').notNull(),
 		reps: integer('reps').notNull(),
 		weight: numeric('weight', { precision: 8, scale: 2, mode: 'number' }),
-		weightUnit: varchar('weight_unit', { length: 10 }).default('kg').notNull(), // e.g., 'kg', 'lb'
-		actualReps: integer('actual_reps'),
-		actualWeight: numeric('actual_weight', { precision: 8, scale: 2, mode: 'number' }),
-		actualWeightUnit: varchar('actual_weight_unit', { length: 10 }),
-		restTimeSeconds: integer('rest_time_seconds'), // Optional rest time after the set
-		completed: boolean('completed').default(false).notNull(), // Mark if the set was actually done
-		status: varchar('status', { length: 20 })
-			.$type<WorkoutSetStatus>()
-			.default('planned')
-			.notNull(),
-		completedAt: timestamp('completed_at', { withTimezone: true }),
-		createdAt: timestamp('created_at').defaultNow().notNull()
+		weightUnit: varchar('weight_unit', { length: 2 }).$type<WeightUnit>().default('kg').notNull(),
+		restSeconds: integer('rest_seconds')
 	},
 	(table) => [
-		unique('set_target_number_unique').on(table.workoutExerciseId, table.setNumber),
-		index('set_workout_exercise_status_idx').on(table.workoutExerciseId, table.status),
-		check('set_target_number_positive_check', sql`${table.setNumber} > 0`),
+		// Deferrable in the database, which Drizzle cannot express.
+		unique('set_target_set_number_unique').on(table.prescriptionExerciseId, table.setNumber),
+		check('set_target_set_number_positive_check', sql`${table.setNumber} > 0`),
+		check('set_target_reps_nonnegative_check', sql`${table.reps} >= 0`),
+		check('set_target_weight_nonnegative_check', sql`${table.weight} >= 0`),
+		check('set_target_weight_unit_check', sql`${table.weightUnit} in ('kg', 'lb')`),
+		check('set_target_rest_nonnegative_check', sql`${table.restSeconds} >= 0`)
+	]
+);
+
+// --- Training Sessions ---
+// What an Athlete performed. A prescription without a row here has not been started.
+export const trainingSession = pgTable(
+	'training_session',
+	{
+		id: serial('id').primaryKey(),
+		prescriptionId: integer('prescription_id')
+			.notNull()
+			.references(() => workoutPrescription.id, { onDelete: 'cascade' }),
+		lifecycle: varchar('lifecycle', { length: 20 }).$type<'active' | 'finished'>().notNull(),
+		startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+		finishedAt: timestamp('finished_at', { withTimezone: true }),
+		restEndsAt: timestamp('rest_ends_at', { withTimezone: true })
+	},
+	(table) => [
+		uniqueIndex('training_session_prescription_unique').on(table.prescriptionId),
+		check('training_session_lifecycle_check', sql`${table.lifecycle} in ('active', 'finished')`),
 		check(
-			'set_status_check',
-			sql`${table.status} in ('planned', 'active', 'completed', 'skipped')`
-		),
-		check('set_completion_status_check', sql`${table.completed} = (${table.status} = 'completed')`),
-		check(
-			'set_result_status_check',
-			sql`(${table.status} = 'completed') = (${table.actualReps} is not null)`
-		),
-		check('set_reps_nonnegative_check', sql`${table.reps} >= 0`),
-		check('set_weight_nonnegative_check', sql`${table.weight} is null or ${table.weight} >= 0`),
-		check(
-			'set_actual_reps_nonnegative_check',
-			sql`${table.actualReps} is null or ${table.actualReps} >= 0`
-		),
-		check(
-			'set_actual_weight_nonnegative_check',
-			sql`${table.actualWeight} is null or ${table.actualWeight} >= 0`
-		),
-		check(
-			'set_rest_time_nonnegative_check',
-			sql`${table.restTimeSeconds} is null or ${table.restTimeSeconds} >= 0`
-		),
-		check('set_weight_unit_check', sql`${table.weightUnit} in ('kg', 'lb')`),
-		check(
-			'set_actual_weight_unit_check',
-			sql`${table.actualWeightUnit} is null or ${table.actualWeightUnit} in ('kg', 'lb')`
+			'training_session_finished_check',
+			sql`${table.lifecycle} = 'active' or (${table.finishedAt} is not null and ${table.restEndsAt} is null)`
 		)
 	]
 );
 
-export const setsRelations = relations(set, ({ one }) => ({
-	workoutExercise: one(workoutExercise, {
-		fields: [set.workoutExerciseId],
-		references: [workoutExercise.id]
-	})
-}));
+// Where a Set Target stands within a session. A target without a row here is still planned.
+export const setProgress = pgTable(
+	'set_progress',
+	{
+		id: serial('id').primaryKey(),
+		trainingSessionId: integer('training_session_id')
+			.notNull()
+			.references(() => trainingSession.id, { onDelete: 'cascade' }),
+		setTargetId: integer('set_target_id')
+			.notNull()
+			.references(() => setTarget.id, { onDelete: 'cascade' }),
+		state: varchar('state', { length: 20 }).$type<'active' | 'completed' | 'skipped'>().notNull()
+	},
+	(table) => [
+		uniqueIndex('set_progress_session_target_unique').on(
+			table.trainingSessionId,
+			table.setTargetId
+		),
+		uniqueIndex('set_progress_one_active_per_session_unique')
+			.on(table.trainingSessionId)
+			.where(sql`${table.state} = 'active'`),
+		index('set_progress_set_target_idx').on(table.setTargetId),
+		check('set_progress_state_check', sql`${table.state} in ('active', 'completed', 'skipped')`)
+	]
+);
 
-export type Set = typeof set.$inferSelect;
+export const setResult = pgTable(
+	'set_result',
+	{
+		setProgressId: integer('set_progress_id')
+			.primaryKey()
+			.references(() => setProgress.id, { onDelete: 'cascade' }),
+		reps: integer('reps').notNull(),
+		weight: numeric('weight', { precision: 8, scale: 2, mode: 'number' }),
+		weightUnit: varchar('weight_unit', { length: 2 }).$type<WeightUnit>().notNull(),
+		completedAt: timestamp('completed_at', { withTimezone: true }).notNull()
+	},
+	(table) => [
+		check('set_result_reps_nonnegative_check', sql`${table.reps} >= 0`),
+		check('set_result_weight_nonnegative_check', sql`${table.weight} >= 0`),
+		check('set_result_weight_unit_check', sql`${table.weightUnit} in ('kg', 'lb')`)
+	]
+);
 
-// --- Training Segments ---
-// One continuous timed interval inside a Training Session
 export const trainingSegment = pgTable(
 	'training_segment',
 	{
 		id: serial('id').primaryKey(),
-		workoutId: integer('workout_id')
+		trainingSessionId: integer('training_session_id')
 			.notNull()
-			.references(() => workout.id, { onDelete: 'cascade' }),
+			.references(() => trainingSession.id, { onDelete: 'cascade' }),
 		startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
 		finishedAt: timestamp('finished_at', { withTimezone: true }),
 		durationSeconds: integer('duration_seconds'),
 		createdAt: timestamp('created_at').defaultNow().notNull()
 	},
 	(table) => [
-		uniqueIndex('training_segment_one_open_per_workout_unique')
-			.on(table.workoutId)
+		uniqueIndex('training_segment_one_open_per_session_unique')
+			.on(table.trainingSessionId)
 			.where(sql`${table.finishedAt} is null`),
+		index('training_segment_session_idx').on(table.trainingSessionId),
 		check(
 			'training_segment_completion_check',
 			sql`(${table.finishedAt} is null and ${table.durationSeconds} is null) or (${table.finishedAt} is not null and ${table.durationSeconds} >= 0 and ${table.finishedAt} >= ${table.startedAt})`
@@ -293,11 +266,58 @@ export const trainingSegment = pgTable(
 	]
 );
 
-export const trainingSegmentsRelations = relations(trainingSegment, ({ one }) => ({
-	workout: one(workout, {
-		fields: [trainingSegment.workoutId],
-		references: [workout.id]
+// --- Relations, for reading one prescription or session with everything in it ---
+export const workoutPrescriptionRelations = relations(workoutPrescription, ({ one, many }) => ({
+	exercises: many(prescriptionExercise),
+	session: one(trainingSession)
+}));
+
+export const prescriptionExerciseRelations = relations(prescriptionExercise, ({ one, many }) => ({
+	prescription: one(workoutPrescription, {
+		fields: [prescriptionExercise.prescriptionId],
+		references: [workoutPrescription.id]
+	}),
+	exercise: one(exercise, {
+		fields: [prescriptionExercise.exerciseId],
+		references: [exercise.id]
+	}),
+	targets: many(setTarget)
+}));
+
+export const setTargetRelations = relations(setTarget, ({ one }) => ({
+	prescriptionExercise: one(prescriptionExercise, {
+		fields: [setTarget.prescriptionExerciseId],
+		references: [prescriptionExercise.id]
 	})
 }));
 
-export type TrainingSegment = typeof trainingSegment.$inferSelect;
+export const trainingSessionRelations = relations(trainingSession, ({ one, many }) => ({
+	prescription: one(workoutPrescription, {
+		fields: [trainingSession.prescriptionId],
+		references: [workoutPrescription.id]
+	}),
+	segments: many(trainingSegment),
+	progress: many(setProgress)
+}));
+
+export const setProgressRelations = relations(setProgress, ({ one }) => ({
+	session: one(trainingSession, {
+		fields: [setProgress.trainingSessionId],
+		references: [trainingSession.id]
+	}),
+	result: one(setResult)
+}));
+
+export const setResultRelations = relations(setResult, ({ one }) => ({
+	progress: one(setProgress, {
+		fields: [setResult.setProgressId],
+		references: [setProgress.id]
+	})
+}));
+
+export const trainingSegmentRelations = relations(trainingSegment, ({ one }) => ({
+	session: one(trainingSession, {
+		fields: [trainingSegment.trainingSessionId],
+		references: [trainingSession.id]
+	})
+}));

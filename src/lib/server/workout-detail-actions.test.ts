@@ -4,12 +4,9 @@ const mocks = vi.hoisted(() => {
 	return { execute: vi.fn() };
 });
 
-vi.mock('$lib/server/services/workout-builder', () => ({
-	workoutBuilder: {
-		execute: mocks.execute,
-		listAvailableExercises: vi.fn(),
-		listPrescriptions: vi.fn()
-	}
+vi.mock('$lib/server/training', () => ({
+	workoutBuilder: { execute: mocks.execute },
+	trainingQueries: { get: vi.fn(), listAvailableExercises: vi.fn() }
 }));
 
 import { actions } from '../../routes/workouts/[workoutId]/+page.server';

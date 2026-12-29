@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import { setPerformance } from './set-performance';
+import {
+	addExercise,
+	addSetTarget,
+	canDeletePrescription,
+	deleteSetTarget,
+	moveExercise,
+	removeExercise,
+	repeatPrescription,
+	updateDetails,
+	updateSetTarget,
+	type PrescriptionDecision,
+	type TrainingFacts,
+	type WorkoutPrescription
+} from './workout-prescription';
+
+const target = (id: number | null, reps = 8) => ({
+	id,
+	...setPerformance(reps, 100, 'kg'),
+	restSeconds: 90
+});
+const prescription: WorkoutPrescription = {
+	name: 'Leg day',
+	date: '2026-07-13',
+	notes: 'Slow',
+	exercises: [
+		{ id: 10, exerciseId: 1, notes: null, targets: [target(100), target(101), target(102)] },
+		{ id: 11, exerciseId: 2, notes: 'Belt', targets: [target(110)] },
+		{ id: 12, exerciseId: 1, notes: null, targets: [] }
+	]
+};
+const untouched: TrainingFacts = { everFinished: false, performedTargetIds: new Set() };
+const performedFirst: TrainingFacts = { everFinished: false, performedTargetIds: new Set([100]) };
+const historical: TrainingFacts = { everFinished: true, performedTargetIds: new Set() };
+const invalid = { ok: false, code: 'invalid_transition' };
+const notFound = { ok: false, code: 'not_found' };
+
+function accept(decision: PrescriptionDecision) {
+	if (!decision.ok) throw new Error(`Rejected: ${decision.code}`);
+	return decision.prescription;
+}
+const exerciseIds = (value: WorkoutPrescription) => value.exercises.map(({ id }) => id);
+const targetIds = (value: WorkoutPrescription, index = 0) =>
+	value.exercises[index].targets.map(({ id }) => id);
+
+describe('ordering', () => {
+	it.each([
+		[1, [null, 10, 11, 12]],
+		[3, [10, 11, null, 12]],
+		[undefined, [10, 11, 12, null]],
+		[99, [10, 11, 12, null]],
+		[-5, [null, 10, 11, 12]]
+	])('adds a Prescription Exercise at position %s', (position, expected) => {
+		const added = addExercise(prescription, untouched, { exerciseId: 3, notes: null }, position);
+		expect(exerciseIds(accept(added))).toEqual(expected);
+	});
+
+	it.each([
+		[10, 3, [11, 12, 10]],
+		[12, 1, [12, 10, 11]],
+		[11, 2, [10, 11, 12]],
+		[10, 99, [11, 12, 10]]
+	])('moves Prescription Exercise %s to position %s', (id, position, expected) => {
+		expect(exerciseIds(accept(moveExercise(prescription, untouched, id, position)))).toEqual(
+			expected
+		);
+	});
+
+	it('renumbers Set Targets around an added, moved, or deleted one', () => {
+		expect(targetIds(accept(addSetTarget(prescription, untouched, 10, target(null), 2)))).toEqual([
+			100,
+			null,
+			101,
+			102
+		]);
+		expect(
+			targetIds(accept(updateSetTarget(prescription, untouched, 10, 102, target(null), 1)))
+		).toEqual([102, 100, 101]);
+		expect(targetIds(accept(deleteSetTarget(prescription, untouched, 101)))).toEqual([100, 102]);
+	});
+});
+
+describe('history', () => {
+	it('keeps a performed Set Target while the rest stays editable', () => {
+		expect(updateSetTarget(prescription, performedFirst, 10, 100, target(null), 1)).toEqual(
+			invalid
+		);
+		expect(deleteSetTarget(prescription, performedFirst, 100)).toEqual(invalid);
+		expect(removeExercise(prescription, performedFirst, 10)).toEqual(invalid);
+		expect(canDeletePrescription(performedFirst)).toBe(false);
+
+		expect(deleteSetTarget(prescription, performedFirst, 101).ok).toBe(true);
+		expect(removeExercise(prescription, performedFirst, 11).ok).toBe(true);
+	});
+
+	it.each([
+		['details', updateDetails(prescription, historical, prescription)],
+		['added exercise', addExercise(prescription, historical, { exerciseId: 3, notes: null })],
+		['moved exercise', moveExercise(prescription, historical, 10, 2)],
+		['removed exercise', removeExercise(prescription, historical, 12)],
+		['added target', addSetTarget(prescription, historical, 10, target(null))],
+		['updated target', updateSetTarget(prescription, historical, 10, 100, target(null), 1)],
+		['deleted target', deleteSetTarget(prescription, historical, 100)]
+	])('rejects a change once the session was ever finished: %s', (_, decision) => {
+		expect(decision).toEqual(invalid);
+	});
+});
+
+it('does not find parts of another prescription', () => {
+	expect(moveExercise(prescription, untouched, 99, 1)).toEqual(notFound);
+	expect(removeExercise(prescription, untouched, 99)).toEqual(notFound);
+	expect(addSetTarget(prescription, untouched, 99, target(null))).toEqual(notFound);
+	expect(deleteSetTarget(prescription, untouched, 99)).toEqual(notFound);
+	// The Set Target exists, but under another Prescription Exercise.
+	expect(updateSetTarget(prescription, untouched, 11, 100, target(null), 1)).toEqual(notFound);
+});
+
+it('repeats what was prescribed with new identities', () => {
+	const repeated = repeatPrescription(prescription, '2026-07-20');
+	expect(repeated).toMatchObject({ name: 'Leg day', date: '2026-07-20', notes: 'Slow' });
+	expect(exerciseIds(repeated)).toEqual([null, null, null]);
+	expect(repeated.exercises[0].targets).toEqual([target(null), target(null), target(null)]);
+	expect(repeated.exercises[1].notes).toBe('Belt');
+});

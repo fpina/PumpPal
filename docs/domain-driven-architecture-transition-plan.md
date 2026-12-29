@@ -1,6 +1,6 @@
 # Domain-driven architecture transition plan
 
-**Status:** Draft  
+**Status:** Implemented. [ADR 0007](adr/0007-separate-prescription-and-session-aggregates.md) records the decisions this plan left open.  
 **Date:** 2026-07-14  
 **Scope:** PumpPal's single Training bounded context
 

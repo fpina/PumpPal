@@ -1,7 +1,6 @@
 import { logOperationalFailure } from '$lib/server/operational-log';
-import { previousPerformance } from '$lib/server/services/previous-performance';
-import { trainingSession } from '$lib/server/services/training-session';
-import type { TrainingSessionOutcome } from '$lib/server/services/training-session';
+import { previousPerformance, trainingQueries, trainingSessions } from '$lib/server/training';
+import type { TransitionOutcome } from '$lib/training/application/training-session-commands';
 import { positiveRouteId, requireAthleteId } from '$lib/server/workout-route';
 import {
 	liveSetSchema,
@@ -17,7 +16,7 @@ function transitionFailure(code: 'not_found' | 'invalid_transition', message: st
 
 async function applyTransition<T extends string>(
 	operation: string,
-	command: () => Promise<TrainingSessionOutcome<T>>,
+	command: () => Promise<TransitionOutcome<T>>,
 	rejectionMessage: string,
 	operationalMessage: string
 ) {
@@ -36,13 +35,13 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	if (!workoutId) throw error(404, 'Workout not found.');
 	let workout;
 	try {
-		workout = await trainingSession.get(athleteId, workoutId);
+		workout = await trainingQueries.get(athleteId, workoutId);
 	} catch (cause) {
 		logOperationalFailure('training_session.load', cause);
 		throw error(500, 'Could not load this Training Session.');
 	}
 	if (!workout) throw error(404, 'Workout not found.');
-	if (workout.sessionStatus !== 'active') return { workout, performance: null };
+	if (workout.lifecycle !== 'active') return { workout, performance: null };
 
 	try {
 		return { workout, performance: await previousPerformance.forSession(athleteId, workout) };
@@ -64,7 +63,7 @@ export const actions: Actions = {
 		}
 		return applyTransition(
 			'training_session.start',
-			() => trainingSession.start(athleteId, parsed.data.workoutId),
+			() => trainingSessions.start(athleteId, parsed.data.workoutId),
 			'This Training Session cannot be started.',
 			'Could not start this Training Session.'
 		);
@@ -79,7 +78,7 @@ export const actions: Actions = {
 		}
 		return applyTransition(
 			'training_session.reopen',
-			() => trainingSession.reopen(athleteId, parsed.data.workoutId),
+			() => trainingSessions.reopen(athleteId, parsed.data.workoutId),
 			'This Training Session cannot be reopened.',
 			'Could not reopen this Training Session.'
 		);
@@ -94,7 +93,7 @@ export const actions: Actions = {
 		}
 		return applyTransition(
 			'training_session.finish',
-			() => trainingSession.finish(athleteId, parsed.data.workoutId),
+			() => trainingSessions.finish(athleteId, parsed.data.workoutId),
 			'Only an active Training Session can be finished.',
 			'Could not finish this Training Session.'
 		);
@@ -109,7 +108,7 @@ export const actions: Actions = {
 		}
 		return applyTransition(
 			'training_session.activate_set_target',
-			() => trainingSession.activateSetTarget(athleteId, workoutId, parsed.data.setId),
+			() => trainingSessions.activateSetTarget(athleteId, workoutId, parsed.data.setId),
 			'That Set Target is not available.',
 			'Could not activate that Set Target.'
 		);
@@ -134,7 +133,7 @@ export const actions: Actions = {
 		return applyTransition(
 			'training_session.record_set_result',
 			() =>
-				trainingSession.recordSetResult(athleteId, workoutId, {
+				trainingSessions.recordSetResult(athleteId, workoutId, {
 					setTargetId: parsed.data.setId,
 					reps: parsed.data.reps,
 					weight: parsed.data.weight,
@@ -154,7 +153,7 @@ export const actions: Actions = {
 		}
 		return applyTransition(
 			'training_session.skip_set_target',
-			() => trainingSession.skipSetTarget(athleteId, workoutId, parsed.data.setId),
+			() => trainingSessions.skipSetTarget(athleteId, workoutId, parsed.data.setId),
 			'That Set Target cannot be skipped.',
 			'Could not skip that Set Target.'
 		);
@@ -165,7 +164,7 @@ export const actions: Actions = {
 		if (!workoutId) return fail(400, { success: false, message: 'Invalid workout.' });
 		return applyTransition(
 			'training_session.dismiss_rest',
-			() => trainingSession.dismissRest(athleteId, workoutId),
+			() => trainingSessions.dismissRest(athleteId, workoutId),
 			'The rest timer cannot be dismissed.',
 			'Could not dismiss the rest timer.'
 		);

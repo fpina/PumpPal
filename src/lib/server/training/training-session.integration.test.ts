@@ -1,10 +1,26 @@
+import type { AthleteId } from '$lib/training/domain/athlete-id';
+import { db } from '$lib/server/db';
+import { trainingSegment, trainingSession } from '$lib/server/db/schema';
+import { asc, eq } from 'drizzle-orm';
 import { databaseTest } from '../../../../tests/harness/integration';
 import { describe, expect } from 'vitest';
-import { trainingSession } from './training-session';
-import { workoutBuilder } from './workout-builder';
+import { trainingQueries, trainingSessions, workoutBuilder } from '.';
+
+function segmentsOf(prescriptionId: number) {
+	return db
+		.select({
+			startedAt: trainingSegment.startedAt,
+			finishedAt: trainingSegment.finishedAt,
+			durationSeconds: trainingSegment.durationSeconds
+		})
+		.from(trainingSegment)
+		.innerJoin(trainingSession, eq(trainingSession.id, trainingSegment.trainingSessionId))
+		.where(eq(trainingSession.prescriptionId, prescriptionId))
+		.orderBy(asc(trainingSegment.id));
+}
 
 async function createPrescription(
-	athleteId: string,
+	athleteId: AthleteId,
 	data: { name?: string; date: string; notes?: string }
 ) {
 	const outcome = await workoutBuilder.execute(athleteId, {
@@ -18,7 +34,7 @@ async function createPrescription(
 }
 
 async function addPrescriptionExercise(
-	athleteId: string,
+	athleteId: AthleteId,
 	data: { prescriptionId: number; exerciseId: number; order?: number; notes?: string }
 ) {
 	const outcome = await workoutBuilder.execute(athleteId, {
@@ -35,14 +51,14 @@ async function addPrescriptionExercise(
 }
 
 async function addSetTarget(
-	athleteId: string,
+	athleteId: AthleteId,
 	data: {
 		prescriptionExerciseId: number;
 		setNumber: number;
 		reps: number;
 		weight?: number;
 		weightUnit?: 'kg' | 'lb';
-		restTimeSeconds?: number;
+		restSeconds?: number;
 	}
 ) {
 	const outcome = await workoutBuilder.execute(athleteId, {
@@ -52,7 +68,7 @@ async function addSetTarget(
 		reps: data.reps,
 		weight: data.weight,
 		weightUnit: data.weightUnit,
-		restTimeSeconds: data.restTimeSeconds
+		restSeconds: data.restSeconds
 	});
 	if (!outcome.ok || outcome.command !== 'add_set_target') {
 		throw new Error('Failed to add Set Target for test setup.');
@@ -70,31 +86,33 @@ describe('Training Session lifecycle', () => {
 				date: '2026-07-13'
 			});
 
-			const planned = await trainingSession.get(athlete.id, prescription.id);
+			const planned = await trainingQueries.get(athlete.id, prescription.id);
 			expect(planned?.capabilities).toEqual({
 				canStart: true,
 				canResume: false,
 				canFinish: false,
 				canReopen: false,
-				canEditPrescription: true
+				canEditPrescription: true,
+				canDeletePrescription: true
 			});
 
-			expect(await trainingSession.start(athlete.id, prescription.id)).toEqual({
+			expect(await trainingSessions.start(athlete.id, prescription.id)).toEqual({
 				ok: true,
 				transition: 'started'
 			});
 
-			const active = await trainingSession.get(athlete.id, prescription.id);
-			expect(active?.sessionStatus).toBe('active');
+			const active = await trainingQueries.get(athlete.id, prescription.id);
+			expect(active?.lifecycle).toBe('active');
 			expect(active?.capabilities).toEqual({
 				canStart: false,
 				canResume: true,
 				canFinish: true,
 				canReopen: false,
-				canEditPrescription: true
+				canEditPrescription: true,
+				canDeletePrescription: true
 			});
-			expect(active?.trainingSegments).toHaveLength(1);
-			expect(active?.trainingSegments[0].finishedAt).toBeNull();
+			expect(active?.segmentCount).toBe(1);
+			expect(active?.activeSince).toEqual(active?.startedAt);
 		}
 	);
 
@@ -106,30 +124,36 @@ describe('Training Session lifecycle', () => {
 				name: 'Finish session',
 				date: '2026-07-13'
 			});
-			await trainingSession.start(athlete.id, prescription.id);
+			await trainingSessions.start(athlete.id, prescription.id);
 
-			expect(await trainingSession.finish(athlete.id, prescription.id)).toEqual({
+			expect(await trainingSessions.finish(athlete.id, prescription.id)).toEqual({
 				ok: true,
 				transition: 'finished'
 			});
 
-			const finished = await trainingSession.get(athlete.id, prescription.id);
-			expect(finished?.sessionStatus).toBe('finished');
+			const finished = await trainingQueries.get(athlete.id, prescription.id);
+			expect(finished?.lifecycle).toBe('finished');
 			expect(finished?.finishedAt).toBeInstanceOf(Date);
 			expect(finished?.capabilities).toEqual({
 				canStart: false,
 				canResume: false,
 				canFinish: false,
 				canReopen: true,
-				canEditPrescription: false
+				canEditPrescription: false,
+				canDeletePrescription: false
 			});
-			expect(finished?.trainingSegments[0].finishedAt).toBeInstanceOf(Date);
-			expect(finished?.trainingSegments[0].durationSeconds).not.toBeNull();
-			expect(await trainingSession.start(athlete.id, prescription.id)).toEqual({
+			expect(await segmentsOf(prescription.id)).toEqual([
+				{
+					startedAt: finished?.startedAt,
+					finishedAt: finished?.finishedAt,
+					durationSeconds: finished?.durationSeconds
+				}
+			]);
+			expect(await trainingSessions.start(athlete.id, prescription.id)).toEqual({
 				ok: false,
 				code: 'invalid_transition'
 			});
-			expect(await trainingSession.finish(athlete.id, prescription.id)).toEqual({
+			expect(await trainingSessions.finish(athlete.id, prescription.id)).toEqual({
 				ok: false,
 				code: 'invalid_transition'
 			});
@@ -144,23 +168,28 @@ describe('Training Session lifecycle', () => {
 				name: 'Reopen session',
 				date: '2026-07-13'
 			});
-			await trainingSession.start(athlete.id, prescription.id);
-			await trainingSession.finish(athlete.id, prescription.id);
-			const firstFinish = await trainingSession.get(athlete.id, prescription.id);
+			await trainingSessions.start(athlete.id, prescription.id);
+			await trainingSessions.finish(athlete.id, prescription.id);
+			const firstFinish = await trainingQueries.get(athlete.id, prescription.id);
 
-			expect(await trainingSession.reopen(athlete.id, prescription.id)).toEqual({
+			expect(await trainingSessions.reopen(athlete.id, prescription.id)).toEqual({
 				ok: true,
 				transition: 'reopened'
 			});
 
-			const reopened = await trainingSession.get(athlete.id, prescription.id);
-			expect(reopened?.sessionStatus).toBe('active');
+			const reopened = await trainingQueries.get(athlete.id, prescription.id);
+			expect(reopened?.lifecycle).toBe('active');
 			expect(reopened?.finishedAt).toEqual(firstFinish?.finishedAt);
 			expect(reopened?.capabilities.canEditPrescription).toBe(false);
-			expect(reopened?.trainingSegments).toHaveLength(2);
-			expect(reopened?.trainingSegments[0]).toEqual(firstFinish?.trainingSegments[0]);
-			expect(reopened?.trainingSegments[1].finishedAt).toBeNull();
-			expect(await trainingSession.reopen(athlete.id, prescription.id)).toEqual({
+			expect(reopened?.segmentCount).toBe(2);
+			const [first, second] = await segmentsOf(prescription.id);
+			expect(first).toEqual({
+				startedAt: firstFinish?.startedAt,
+				finishedAt: firstFinish?.finishedAt,
+				durationSeconds: firstFinish?.durationSeconds
+			});
+			expect(second).toMatchObject({ startedAt: reopened?.activeSince, finishedAt: null });
+			expect(await trainingSessions.reopen(athlete.id, prescription.id)).toEqual({
 				ok: false,
 				code: 'invalid_transition'
 			});
@@ -185,18 +214,18 @@ describe('Training Session lifecycle', () => {
 				setNumber: 1,
 				reps: 8
 			});
-			await trainingSession.start(athlete.id, prescription.id);
+			await trainingSessions.start(athlete.id, prescription.id);
 
 			expect(
-				await trainingSession.activateSetTarget(athlete.id, prescription.id, target.id)
+				await trainingSessions.activateSetTarget(athlete.id, prescription.id, target.id)
 			).toEqual({
 				ok: true,
 				transition: 'activated'
 			});
 
-			const active = await trainingSession.get(athlete.id, prescription.id);
-			expect(active?.workoutExercises[0].sets[0]).toMatchObject({
-				status: 'active',
+			const active = await trainingQueries.get(athlete.id, prescription.id);
+			expect(active?.exercises[0].sets[0]).toMatchObject({
+				state: 'active',
 				capabilities: { canActivate: false, canComplete: true, canSkip: true }
 			});
 		}
@@ -221,13 +250,13 @@ describe('Training Session lifecycle', () => {
 				reps: 8,
 				weight: 100,
 				weightUnit: 'kg',
-				restTimeSeconds: 90
+				restSeconds: 90
 			});
-			await trainingSession.start(athlete.id, prescription.id);
-			await trainingSession.activateSetTarget(athlete.id, prescription.id, target.id);
+			await trainingSessions.start(athlete.id, prescription.id);
+			await trainingSessions.activateSetTarget(athlete.id, prescription.id, target.id);
 
 			expect(
-				await trainingSession.recordSetResult(athlete.id, prescription.id, {
+				await trainingSessions.recordSetResult(athlete.id, prescription.id, {
 					setTargetId: target.id,
 					reps: 9,
 					weight: 102.5,
@@ -235,27 +264,26 @@ describe('Training Session lifecycle', () => {
 				})
 			).toEqual({ ok: true, transition: 'completed' });
 
-			const completed = await trainingSession.get(athlete.id, prescription.id);
-			expect(completed?.workoutExercises[0].sets[0]).toMatchObject({
-				status: 'completed',
+			const completed = await trainingQueries.get(athlete.id, prescription.id);
+			expect(completed?.exercises[0].sets[0]).toMatchObject({
+				state: 'completed',
 				reps: 8,
 				weight: 100,
-				actualReps: 9,
-				actualWeight: 102.5,
+				result: { reps: 9, weight: 102.5, weightUnit: 'kg', completedAt: expect.any(Date) },
 				capabilities: { canActivate: false, canComplete: false, canSkip: false }
 			});
 			expect(completed?.restEndsAt).toBeInstanceOf(Date);
 
 			expect(
 				await Promise.all([
-					trainingSession.dismissRest(athlete.id, prescription.id),
-					trainingSession.dismissRest(athlete.id, prescription.id)
+					trainingSessions.dismissRest(athlete.id, prescription.id),
+					trainingSessions.dismissRest(athlete.id, prescription.id)
 				])
 			).toEqual([
 				{ ok: true, transition: 'rest_dismissed' },
 				{ ok: true, transition: 'rest_dismissed' }
 			]);
-			expect((await trainingSession.get(athlete.id, prescription.id))?.restEndsAt).toBeNull();
+			expect((await trainingQueries.get(athlete.id, prescription.id))?.restEndsAt).toBeNull();
 		}
 	);
 
@@ -275,24 +303,24 @@ describe('Training Session lifecycle', () => {
 			setNumber: 1,
 			reps: 8
 		});
-		await trainingSession.start(athlete.id, prescription.id);
+		await trainingSessions.start(athlete.id, prescription.id);
 
-		expect(await trainingSession.skipSetTarget(athlete.id, prescription.id, target.id)).toEqual({
+		expect(await trainingSessions.skipSetTarget(athlete.id, prescription.id, target.id)).toEqual({
 			ok: true,
 			transition: 'skipped'
 		});
-		const skipped = await trainingSession.get(athlete.id, prescription.id);
-		expect(skipped?.workoutExercises[0].sets[0]).toMatchObject({
-			status: 'skipped',
+		const skipped = await trainingQueries.get(athlete.id, prescription.id);
+		expect(skipped?.exercises[0].sets[0]).toMatchObject({
+			state: 'skipped',
 			capabilities: { canActivate: true, canComplete: false, canSkip: false }
 		});
 
-		expect(await trainingSession.activateSetTarget(athlete.id, prescription.id, target.id)).toEqual(
-			{
-				ok: true,
-				transition: 'activated'
-			}
-		);
+		expect(
+			await trainingSessions.activateSetTarget(athlete.id, prescription.id, target.id)
+		).toEqual({
+			ok: true,
+			transition: 'activated'
+		});
 	});
 
 	databaseTest(
@@ -305,8 +333,8 @@ describe('Training Session lifecycle', () => {
 			});
 
 			const outcomes = await Promise.all([
-				trainingSession.start(athlete.id, prescription.id),
-				trainingSession.start(athlete.id, prescription.id)
+				trainingSessions.start(athlete.id, prescription.id),
+				trainingSessions.start(athlete.id, prescription.id)
 			]);
 			expect(
 				outcomes
@@ -315,9 +343,9 @@ describe('Training Session lifecycle', () => {
 					.sort()
 			).toEqual(['resumed', 'started']);
 
-			const active = await trainingSession.get(athlete.id, prescription.id);
-			expect(active?.trainingSegments).toHaveLength(1);
-			expect(active?.trainingSegments[0].finishedAt).toBeNull();
+			const active = await trainingQueries.get(athlete.id, prescription.id);
+			expect(active?.segmentCount).toBe(1);
+			expect(active?.activeSince).toEqual(active?.startedAt);
 		}
 	);
 
@@ -331,15 +359,15 @@ describe('Training Session lifecycle', () => {
 				date: '2026-07-13'
 			});
 
-			expect(await trainingSession.finish(athlete.id, prescription.id)).toEqual({
+			expect(await trainingSessions.finish(athlete.id, prescription.id)).toEqual({
 				ok: false,
 				code: 'invalid_transition'
 			});
-			expect(await trainingSession.reopen(athlete.id, prescription.id)).toEqual({
+			expect(await trainingSessions.reopen(athlete.id, prescription.id)).toEqual({
 				ok: false,
 				code: 'invalid_transition'
 			});
-			expect(await trainingSession.start(otherAthlete.id, prescription.id)).toEqual({
+			expect(await trainingSessions.start(otherAthlete.id, prescription.id)).toEqual({
 				ok: false,
 				code: 'not_found'
 			});
@@ -365,48 +393,48 @@ describe('Training Session lifecycle', () => {
 		const result = { setTargetId: target.id, reps: 8, weight: null, weightUnit: 'kg' as const };
 		const invalid = { ok: false, code: 'invalid_transition' };
 
-		expect(await trainingSession.activateSetTarget(athlete.id, prescription.id, target.id)).toEqual(
+		expect(
+			await trainingSessions.activateSetTarget(athlete.id, prescription.id, target.id)
+		).toEqual(invalid);
+		expect(await trainingSessions.recordSetResult(athlete.id, prescription.id, result)).toEqual(
 			invalid
 		);
-		expect(await trainingSession.recordSetResult(athlete.id, prescription.id, result)).toEqual(
+		expect(await trainingSessions.skipSetTarget(athlete.id, prescription.id, target.id)).toEqual(
 			invalid
 		);
-		expect(await trainingSession.skipSetTarget(athlete.id, prescription.id, target.id)).toEqual(
-			invalid
-		);
-		expect(await trainingSession.dismissRest(athlete.id, prescription.id)).toEqual(invalid);
+		expect(await trainingSessions.dismissRest(athlete.id, prescription.id)).toEqual(invalid);
 
-		await trainingSession.start(athlete.id, prescription.id);
-		expect(await trainingSession.recordSetResult(athlete.id, prescription.id, result)).toEqual(
+		await trainingSessions.start(athlete.id, prescription.id);
+		expect(await trainingSessions.recordSetResult(athlete.id, prescription.id, result)).toEqual(
 			invalid
 		);
-		await trainingSession.activateSetTarget(athlete.id, prescription.id, target.id);
-		expect(await trainingSession.activateSetTarget(athlete.id, prescription.id, target.id)).toEqual(
-			{
-				ok: true,
-				transition: 'activated'
-			}
-		);
-		expect(await trainingSession.skipSetTarget(athlete.id, prescription.id, target.id)).toEqual({
+		await trainingSessions.activateSetTarget(athlete.id, prescription.id, target.id);
+		expect(
+			await trainingSessions.activateSetTarget(athlete.id, prescription.id, target.id)
+		).toEqual({
+			ok: true,
+			transition: 'activated'
+		});
+		expect(await trainingSessions.skipSetTarget(athlete.id, prescription.id, target.id)).toEqual({
 			ok: true,
 			transition: 'skipped'
 		});
-		expect(await trainingSession.skipSetTarget(athlete.id, prescription.id, target.id)).toEqual(
+		expect(await trainingSessions.skipSetTarget(athlete.id, prescription.id, target.id)).toEqual(
 			invalid
 		);
-		expect(await trainingSession.recordSetResult(athlete.id, prescription.id, result)).toEqual(
+		expect(await trainingSessions.recordSetResult(athlete.id, prescription.id, result)).toEqual(
 			invalid
 		);
 
-		await trainingSession.activateSetTarget(athlete.id, prescription.id, target.id);
-		await trainingSession.recordSetResult(athlete.id, prescription.id, result);
-		expect(await trainingSession.activateSetTarget(athlete.id, prescription.id, target.id)).toEqual(
+		await trainingSessions.activateSetTarget(athlete.id, prescription.id, target.id);
+		await trainingSessions.recordSetResult(athlete.id, prescription.id, result);
+		expect(
+			await trainingSessions.activateSetTarget(athlete.id, prescription.id, target.id)
+		).toEqual(invalid);
+		expect(await trainingSessions.recordSetResult(athlete.id, prescription.id, result)).toEqual(
 			invalid
 		);
-		expect(await trainingSession.recordSetResult(athlete.id, prescription.id, result)).toEqual(
-			invalid
-		);
-		expect(await trainingSession.skipSetTarget(athlete.id, prescription.id, target.id)).toEqual(
+		expect(await trainingSessions.skipSetTarget(athlete.id, prescription.id, target.id)).toEqual(
 			invalid
 		);
 	});
@@ -419,11 +447,11 @@ describe('Training Session lifecycle', () => {
 				name: 'Concurrent finish',
 				date: '2026-07-13'
 			});
-			await trainingSession.start(athlete.id, prescription.id);
+			await trainingSessions.start(athlete.id, prescription.id);
 
 			const outcomes = await Promise.all([
-				trainingSession.finish(athlete.id, prescription.id),
-				trainingSession.finish(athlete.id, prescription.id)
+				trainingSessions.finish(athlete.id, prescription.id),
+				trainingSessions.finish(athlete.id, prescription.id)
 			]);
 			expect(outcomes).toEqual(
 				expect.arrayContaining([
@@ -432,9 +460,9 @@ describe('Training Session lifecycle', () => {
 				])
 			);
 
-			const finished = await trainingSession.get(athlete.id, prescription.id);
-			expect(finished?.trainingSegments).toHaveLength(1);
-			expect(finished?.trainingSegments[0].finishedAt).toBeInstanceOf(Date);
+			const finished = await trainingQueries.get(athlete.id, prescription.id);
+			expect(finished?.segmentCount).toBe(1);
+			expect(finished?.activeSince).toBeNull();
 		}
 	);
 
@@ -446,12 +474,12 @@ describe('Training Session lifecycle', () => {
 				name: 'Concurrent reopen',
 				date: '2026-07-13'
 			});
-			await trainingSession.start(athlete.id, prescription.id);
-			await trainingSession.finish(athlete.id, prescription.id);
+			await trainingSessions.start(athlete.id, prescription.id);
+			await trainingSessions.finish(athlete.id, prescription.id);
 
 			const outcomes = await Promise.all([
-				trainingSession.reopen(athlete.id, prescription.id),
-				trainingSession.reopen(athlete.id, prescription.id)
+				trainingSessions.reopen(athlete.id, prescription.id),
+				trainingSessions.reopen(athlete.id, prescription.id)
 			]);
 			expect(outcomes).toEqual(
 				expect.arrayContaining([
@@ -459,9 +487,7 @@ describe('Training Session lifecycle', () => {
 					{ ok: false, code: 'invalid_transition' }
 				])
 			);
-			expect(
-				(await trainingSession.get(athlete.id, prescription.id))?.trainingSegments
-			).toHaveLength(2);
+			expect((await trainingQueries.get(athlete.id, prescription.id))?.segmentCount).toBe(2);
 		}
 	);
 
@@ -486,21 +512,21 @@ describe('Training Session lifecycle', () => {
 			setNumber: 2,
 			reps: 8
 		});
-		await trainingSession.start(athlete.id, prescription.id);
+		await trainingSessions.start(athlete.id, prescription.id);
 
 		expect(
 			await Promise.all([
-				trainingSession.activateSetTarget(athlete.id, prescription.id, first.id),
-				trainingSession.activateSetTarget(athlete.id, prescription.id, second.id)
+				trainingSessions.activateSetTarget(athlete.id, prescription.id, first.id),
+				trainingSessions.activateSetTarget(athlete.id, prescription.id, second.id)
 			])
 		).toEqual([
 			{ ok: true, transition: 'activated' },
 			{ ok: true, transition: 'activated' }
 		]);
-		const session = await trainingSession.get(athlete.id, prescription.id);
-		expect(
-			session?.workoutExercises[0].sets.filter((target) => target.status === 'active')
-		).toHaveLength(1);
+		const session = await trainingQueries.get(athlete.id, prescription.id);
+		expect(session?.exercises[0].sets.filter((target) => target.state === 'active')).toHaveLength(
+			1
+		);
 	});
 
 	databaseTest('serializes Set Result recording against session finish', async ({ harness }) => {
@@ -519,12 +545,12 @@ describe('Training Session lifecycle', () => {
 			setNumber: 1,
 			reps: 8
 		});
-		await trainingSession.start(athlete.id, prescription.id);
-		await trainingSession.activateSetTarget(athlete.id, prescription.id, target.id);
+		await trainingSessions.start(athlete.id, prescription.id);
+		await trainingSessions.activateSetTarget(athlete.id, prescription.id, target.id);
 
 		const [finish, result] = await Promise.all([
-			trainingSession.finish(athlete.id, prescription.id),
-			trainingSession.recordSetResult(athlete.id, prescription.id, {
+			trainingSessions.finish(athlete.id, prescription.id),
+			trainingSessions.recordSetResult(athlete.id, prescription.id, {
 				setTargetId: target.id,
 				reps: 9,
 				weight: null,
@@ -536,8 +562,8 @@ describe('Training Session lifecycle', () => {
 			{ ok: true, transition: 'completed' },
 			{ ok: false, code: 'invalid_transition' }
 		]).toContainEqual(result);
-		const finished = await trainingSession.get(athlete.id, prescription.id);
-		expect(finished?.sessionStatus).toBe('finished');
-		expect(finished?.workoutExercises[0].sets[0].status).not.toBe('active');
+		const finished = await trainingQueries.get(athlete.id, prescription.id);
+		expect(finished?.lifecycle).toBe('finished');
+		expect(finished?.exercises[0].sets[0].state).not.toBe('active');
 	});
 });

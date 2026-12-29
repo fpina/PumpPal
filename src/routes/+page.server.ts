@@ -1,5 +1,5 @@
 import { logOperationalFailure } from '$lib/server/operational-log';
-import { workoutBuilder } from '$lib/server/services/workout-builder';
+import { trainingQueries } from '$lib/server/training';
 import { requireAthleteId } from '$lib/server/workout-route';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
@@ -9,7 +9,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	try {
 		return {
-			workouts: await workoutBuilder.listPrescriptions(athleteId)
+			workouts: await trainingQueries.listPrescriptions(athleteId)
 		};
 	} catch (cause) {
 		logOperationalFailure('workout.list', cause);

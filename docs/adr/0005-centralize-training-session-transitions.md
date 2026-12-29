@@ -1,5 +1,7 @@
 # Centralize Training Session transitions
 
+_ADR 0007 moved this behavior into the `src/lib/training/` domain and gave the session its own tables. The transitions below are unchanged._
+
 PumpPal owns Training Session lifecycle, Set Target state, timing, rest deadlines, transaction boundaries, and row locks in one server module. SvelteKit adapters submit commands and translate typed outcomes; they do not reconstruct transition rules. Detail and live views receive stable capabilities from the module instead of inferring available actions from persistence fields.
 
 ## Training Session transitions

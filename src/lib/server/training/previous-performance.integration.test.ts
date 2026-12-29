@@ -1,16 +1,15 @@
+import type { AthleteId } from '$lib/training/domain/athlete-id';
 import { db } from '$lib/server/db';
-import type { WeightUnit } from '$lib/set-comparison';
+import type { WeightUnit } from '$lib/training/domain/set-performance';
 import { databaseTest } from '../../../../tests/harness/integration';
 import { describe, expect, vi } from 'vitest';
-import { previousPerformance } from './previous-performance';
-import { trainingSession } from './training-session';
-import { workoutBuilder } from './workout-builder';
+import { previousPerformance, trainingQueries, trainingSessions, workoutBuilder } from '.';
 
 /** Reps, load, and unit to record; null skips the Set Target and undefined leaves it planned. */
 type Result = [reps: number, weight: number | null, unit?: WeightUnit] | null | undefined;
 
 async function prescribe(
-	athleteId: string,
+	athleteId: AthleteId,
 	date: string,
 	exercises: { exerciseId: number; sets: number }[]
 ) {
@@ -40,15 +39,15 @@ async function prescribe(
 	return created.prescriptionId;
 }
 
-async function load(athleteId: string, workoutId: number) {
-	const session = await trainingSession.get(athleteId, workoutId);
+async function load(athleteId: AthleteId, workoutId: number) {
+	const session = await trainingQueries.get(athleteId, workoutId);
 	if (!session) throw new Error('Session not found.');
 	return session;
 }
 
 /** Performs each exercise's results in order, leaving the Training Session active. */
 async function train(
-	athleteId: string,
+	athleteId: AthleteId,
 	date: string,
 	exercises: { exerciseId: number; results: Result[] }[]
 ) {
@@ -57,19 +56,19 @@ async function train(
 		date,
 		exercises.map(({ exerciseId, results }) => ({ exerciseId, sets: results.length }))
 	);
-	await trainingSession.start(athleteId, workoutId);
+	await trainingSessions.start(athleteId, workoutId);
 	const session = await load(athleteId, workoutId);
 	for (const [index, { results }] of exercises.entries()) {
 		for (const [position, result] of results.entries()) {
 			if (result === undefined) continue;
-			const setTargetId = session.workoutExercises[index].sets[position].id;
+			const setTargetId = session.exercises[index].sets[position].id;
 			if (result === null) {
-				await trainingSession.skipSetTarget(athleteId, workoutId, setTargetId);
+				await trainingSessions.skipSetTarget(athleteId, workoutId, setTargetId);
 				continue;
 			}
 			const [reps, weight, weightUnit = 'kg'] = result;
-			await trainingSession.activateSetTarget(athleteId, workoutId, setTargetId);
-			const recorded = await trainingSession.recordSetResult(athleteId, workoutId, {
+			await trainingSessions.activateSetTarget(athleteId, workoutId, setTargetId);
+			const recorded = await trainingSessions.recordSetResult(athleteId, workoutId, {
 				setTargetId,
 				reps,
 				weight,
@@ -82,12 +81,12 @@ async function train(
 }
 
 /** The comparison for every set of the session, in order. */
-async function compare(athleteId: string, workoutId: number) {
+async function compare(athleteId: AthleteId, workoutId: number) {
 	const session = await load(athleteId, workoutId);
 	const performance = await previousPerformance.forSession(athleteId, session);
 	return {
 		lastPerformed: performance.lastPerformed,
-		sets: session.workoutExercises.flatMap((entry) =>
+		sets: session.exercises.flatMap((entry) =>
 			entry.sets.map((target) => performance.sets[target.id])
 		)
 	};
@@ -230,9 +229,9 @@ describe('Previous Performance', () => {
 		const reopened = await train(athlete.id, '2026-07-06', [
 			{ exerciseId: squat.id, results: [[8, 95]] }
 		]);
-		await trainingSession.finish(athlete.id, reopened);
+		await trainingSessions.finish(athlete.id, reopened);
 		await train(athlete.id, '2026-07-13', [{ exerciseId: squat.id, results: [[8, 110]] }]);
-		await trainingSession.reopen(athlete.id, reopened);
+		await trainingSessions.reopen(athlete.id, reopened);
 
 		expect(await compare(athlete.id, reopened)).toMatchObject({
 			lastPerformed: { [squat.id]: '2026-07-01' },
