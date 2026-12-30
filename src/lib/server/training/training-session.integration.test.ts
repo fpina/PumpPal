@@ -231,9 +231,9 @@ describe('Training Session lifecycle', () => {
 		}
 	);
 
-	databaseTest(
-		'completes an active Set Target without changing its prescription',
-		async ({ harness }) => {
+	databaseTest.for([[true], [false]])(
+		'completes a Set Target without changing its prescription (activated first: %s)',
+		async ([activatedFirst], { harness }) => {
 			const athlete = await harness.athlete();
 			const exercise = await harness.catalogExercise();
 			const prescription = await createPrescription(athlete.id, {
@@ -253,7 +253,9 @@ describe('Training Session lifecycle', () => {
 				restSeconds: 90
 			});
 			await trainingSessions.start(athlete.id, prescription.id);
-			await trainingSessions.activateSetTarget(athlete.id, prescription.id, target.id);
+			if (activatedFirst) {
+				await trainingSessions.activateSetTarget(athlete.id, prescription.id, target.id);
+			}
 
 			expect(
 				await trainingSessions.recordSetResult(athlete.id, prescription.id, {
@@ -406,9 +408,6 @@ describe('Training Session lifecycle', () => {
 		expect(await trainingSessions.dismissRest(athlete.id, prescription.id)).toEqual(invalid);
 
 		await trainingSessions.start(athlete.id, prescription.id);
-		expect(await trainingSessions.recordSetResult(athlete.id, prescription.id, result)).toEqual(
-			invalid
-		);
 		await trainingSessions.activateSetTarget(athlete.id, prescription.id, target.id);
 		expect(
 			await trainingSessions.activateSetTarget(athlete.id, prescription.id, target.id)

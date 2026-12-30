@@ -82,12 +82,11 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 	await page.getByRole('button', { name: 'Start Training Session' }).click();
 	const liveUrl = page.url();
 	const liveSet = page.locator('.live-set');
-	const record = page.getByRole('button', { name: 'Record Set Result' });
+	const record = page.getByRole('button', { name: /^Done/ });
 	const notice = page.getByText('Your change is saved.');
 	const busy = page.locator('form[aria-busy="true"]');
 
 	await test.step('the page stays when the signal drops right after a set is saved', async () => {
-		await liveSet.first().getByRole('button', { name: 'Activate Set Target' }).click();
 		await expect(record).toBeVisible();
 		await page.route(PAGE_DATA, (route) => route.abort('internetdisconnected'));
 		await record.click();
@@ -109,7 +108,7 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 		await page.reload({ waitUntil: 'networkidle' });
 		await page.route(PAGE_DATA, () => {});
 		const refresh = page.waitForRequest(PAGE_DATA);
-		await liveSet.nth(1).getByRole('button', { name: 'Activate Set Target' }).click();
+		await liveSet.nth(2).getByRole('button', { name: 'Activate Set Target' }).click();
 		await refresh;
 		await expect(busy).toHaveCount(1);
 		await page.clock.runFor(15_000);
@@ -117,7 +116,8 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 		await expect(busy).toHaveCount(0);
 		await page.unroute(PAGE_DATA);
 		await page.evaluate(() => window.dispatchEvent(new Event('online')));
-		await expect(record).toBeVisible();
+		await expect(liveSet.nth(2).getByRole('button', { name: /^Done/ })).toBeVisible();
+		await page.clock.runFor(1_000);
 		await expect(notice).toHaveCount(0);
 	});
 
@@ -127,11 +127,11 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 		await record.click();
 		await expect(page.getByText('2 / 3 sets complete')).toBeVisible();
 		await staleTab.getByLabel('Reps').fill('3');
-		await staleTab.getByRole('button', { name: 'Record Set Result' }).click();
-		const staleSet = staleTab.locator('.live-set').nth(1);
+		await staleTab.getByRole('button', { name: /^Done/ }).click();
+		const staleSet = staleTab.locator('.live-set').nth(2);
 		await expect(staleSet.getByRole('alert')).toContainText('already has a Set Result');
 		await expect(staleTab.getByRole('alert')).toHaveCount(1);
-		await expect(staleSet).toContainText('8 × 100 kg');
+		await expect(staleSet).toContainText('5 × 100 kg');
 	});
 
 	await test.step('a next page that never loads can be asked for again', async () => {

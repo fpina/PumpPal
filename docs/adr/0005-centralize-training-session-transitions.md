@@ -21,10 +21,12 @@ Set Target commands and Set Result recording are legal only while their Training
 
 | Current state | Activate Set Target | Record Set Result                       | Skip Set Target  |
 | ------------- | ------------------- | --------------------------------------- | ---------------- |
-| `planned`     | `active`            | invalid                                 | `skipped`        |
+| `planned`     | `active`            | `completed` with a Set Result           | `skipped`        |
 | `active`      | idempotent `active` | `completed` with a Set Result           | `skipped`        |
 | `skipped`     | `active`            | invalid                                 | unchanged        |
 | `completed`   | already recorded    | unchanged if equal, or already recorded | already recorded |
+
+Recording needs no activation: the set that is up next is recorded with one tap, because a step that only announces a set doubled the taps of every session. Activation remains the way to do another set first, and recording one Set Target leaves an active other one as it is. A skipped target has to be activated before it can be recorded, so a tab that is behind cannot undo a skip.
 
 Activating one Set Target returns any other active target in the same Training Session to planned. Activating one after the rest is over also clears the rest deadline. A completed target answers `already_recorded` instead of `invalid_transition`, so a tab that is behind can say that the set has a Set Result and that nothing replaced it. Recording an equal Set Result or skipping again succeeds without a change, because a phone in a gym often loses the response and has to retry. Completing a target preserves its prescription, records its Set Result and completion Session Instant, and derives the persisted rest deadline. Rest dismissal is an idempotent command available only to an active Training Session.
 

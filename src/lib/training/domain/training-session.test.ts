@@ -103,7 +103,7 @@ describe('Training Session lifecycle', () => {
 describe('Set Progress', () => {
 	it.each<[SetProgressState, boolean, boolean, boolean]>([
 		// state, activate, record, skip
-		['planned', true, false, true],
+		['planned', true, true, true],
 		['active', true, true, true],
 		['completed', false, false, false],
 		['skipped', true, false, true]
@@ -129,6 +129,17 @@ describe('Set Progress', () => {
 		const second = accept(activateSetTarget(withFirstSet('active'), 2, START));
 		expect(stateOf(second, 1)).toBe('planned');
 		expect(stateOf(second, 2)).toBe('active');
+	});
+
+	it('records a planned Set Target exactly like an active one', () => {
+		const recorded = accept(recordSetResult(active, 1, performed, START));
+		expect(recorded).toEqual(withFirstSet('completed'));
+	});
+
+	it('leaves the active Set Target alone when another one is recorded', () => {
+		const second = accept(activateSetTarget(active, 2, START));
+		const recorded = accept(recordSetResult(second, 1, performed, START));
+		expect([stateOf(recorded, 1), stateOf(recorded, 2)]).toEqual(['completed', 'active']);
 	});
 
 	it('starts the rest prescribed by the completed Set Target', () => {

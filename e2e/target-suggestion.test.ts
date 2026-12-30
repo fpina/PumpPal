@@ -21,8 +21,7 @@ test('an Athlete gets a suggested target after two good sessions and accepts it'
 		await expect(page.getByText(`So far: ${finishedBefore}.`)).toBeVisible();
 		await page.getByRole('link', { name: 'Start Training Session' }).click();
 		await page.getByRole('button', { name: 'Start Training Session' }).click();
-		await page.getByRole('button', { name: 'Activate Set Target' }).click();
-		await page.getByRole('button', { name: 'Record Set Result' }).click();
+		await page.getByRole('button', { name: /^Done/ }).click();
 		await expect(page.getByText('1 / 1 sets complete')).toBeVisible();
 		await page.getByRole('button', { name: 'Finish Training Session' }).click();
 		await page.getByRole('button', { name: 'Finish now' }).click();

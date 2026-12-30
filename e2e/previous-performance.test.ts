@@ -33,8 +33,7 @@ test('an Athlete sees Previous Performance beside every set and how a result com
 	await startTraining();
 	await expect(page.getByText('First time. Today sets your baseline.')).toBeVisible();
 	await expect(firstSet.getByText('No result')).toBeVisible();
-	await firstSet.getByRole('button', { name: 'Activate Set Target' }).click();
-	await firstSet.getByRole('button', { name: 'Record Set Result' }).click();
+	await firstSet.getByRole('button', { name: /^Done/ }).click();
 	await expect(firstSet.getByText('Set Result')).toBeVisible();
 	await expect(page.getByText(/New best/)).toHaveCount(0);
 	await page.getByRole('button', { name: 'Finish Training Session' }).click();
@@ -48,9 +47,8 @@ test('an Athlete sees Previous Performance beside every set and how a result com
 	await expect(firstSet.locator('.last-time')).toContainText('8 × 100 kg');
 	await expect(secondSet.locator('.last-time')).toContainText('No result');
 
-	await firstSet.getByRole('button', { name: 'Activate Set Target' }).click();
 	await firstSet.getByLabel('Load').fill('102.5');
-	await firstSet.getByRole('button', { name: 'Record Set Result' }).click();
+	await firstSet.getByRole('button', { name: /^Done/ }).click();
 	await expect(firstSet.getByText('Up 2.5 kg')).toBeVisible();
 	await expect(firstSet.getByText('New best load')).toBeVisible();
 });

@@ -17,8 +17,7 @@ test('an Athlete sees training add up and drills into an exercise', async ({ pag
 	await expect(page.locator('.sets li')).toHaveCount(1);
 	await page.getByRole('link', { name: 'Start Training Session' }).click();
 	await page.getByRole('button', { name: 'Start Training Session' }).click();
-	await page.getByRole('button', { name: 'Activate Set Target' }).click();
-	await page.getByRole('button', { name: 'Record Set Result' }).click();
+	await page.getByRole('button', { name: /^Done/ }).click();
 	await expect(page.getByText('1 / 1 sets complete')).toBeVisible();
 	await page.getByRole('button', { name: 'Finish Training Session' }).click();
 	await page.getByRole('button', { name: 'Finish now' }).click();

@@ -1,6 +1,7 @@
 import type { SetPreviousPerformance, SetView } from '$lib/training/application/read-models';
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { tick } from 'svelte';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import LiveSet from './LiveSet.svelte';
 
 const none = { canActivate: false, canComplete: false, canSkip: false, canEdit: false };
@@ -13,9 +14,9 @@ function setView(change: Partial<SetView> = {}): SetView {
 		weight: 60,
 		weightUnit: 'kg',
 		restSeconds: 90,
-		state: 'active',
+		state: 'planned',
 		result: null,
-		capabilities: { ...none, canComplete: true, canSkip: true },
+		capabilities: { canActivate: true, canComplete: true, canSkip: true, canEdit: false },
 		...change
 	};
 }
@@ -24,9 +25,61 @@ function lastTime(reps: number, weight: number | null, weightUnit: 'kg' | 'lb' =
 	return { previous: { reps, weight, weightUnit }, comparison: null, personalBest: null };
 }
 
-describe('an active set', () => {
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+
+describe('the next set', () => {
+	afterEach(() => vi.useRealTimers());
+
+	it('is done with one tap and says what is recorded', () => {
+		render(LiveSet, { props: { target: setView(), history: undefined, isNext: true } });
+		expect(button('Done · 8 × 60 kg')).toBeEnabled();
+		expect(screen.getByRole('article')).toHaveTextContent('1, next');
+		expect(screen.queryByRole('button', { name: /Activate/ })).not.toBeInTheDocument();
+	});
+
+	it('is nudged without typing, in steps that suit the unit', async () => {
+		render(LiveSet, { props: { target: setView(), history: undefined, isNext: true } });
+		await fireEvent.click(button('1 rep less'));
+		await fireEvent.click(button('2.5 kg more'));
+		expect(button('Done · 7 × 62.5 kg')).toBeEnabled();
+
+		await fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'lb' } });
+		await fireEvent.click(button('5 lb more'));
+		expect(button('Done · 7 × 67.5 lb')).toBeEnabled();
+	});
+
+	it('never goes below zero, and adds load to a bodyweight set', async () => {
+		const target = setView({ reps: 1, weight: null });
+		render(LiveSet, { props: { target, history: undefined, isNext: true } });
+		await fireEvent.click(button('1 rep less'));
+		expect(button('1 rep less')).toBeDisabled();
+		expect(button('2.5 kg less')).toBeDisabled();
+		await fireEvent.click(button('2.5 kg more'));
+		expect(screen.getByLabelText('Load')).toHaveValue(2.5);
+	});
+
+	it('ignores the second half of a double tap on the set before it', async () => {
+		vi.useFakeTimers();
+		const props = { target: setView(), history: undefined };
+		const { rerender } = render(LiveSet, { props: { ...props, isNext: false } });
+		await rerender({ ...props, isNext: true });
+		expect(button(/^Done/)).toBeDisabled();
+		vi.advanceTimersByTime(1_000);
+		await tick();
+		expect(button(/^Done/)).toBeEnabled();
+	});
+
+	it('follows a target that changed elsewhere until the Athlete edits it', async () => {
+		const props = { history: undefined, isNext: true };
+		const { rerender } = render(LiveSet, { props: { ...props, target: setView() } });
+		await rerender({ ...props, target: setView({ weight: 70 }) });
+		expect(button('Done · 8 × 70 kg')).toBeEnabled();
+	});
+
 	it('starts from the Set Target and takes last time on request', async () => {
-		render(LiveSet, { props: { target: setView(), history: lastTime(9, 135, 'lb') } });
+		render(LiveSet, {
+			props: { target: setView(), history: lastTime(9, 135, 'lb'), isNext: true }
+		});
 		expect(screen.getByLabelText('Reps')).toHaveValue(8);
 
 		const useLastTime = screen.getByRole('button', { name: 'Use last time: 9 × 135 lb' });
@@ -42,14 +95,15 @@ describe('an active set', () => {
 		['there is no result', { previous: null, comparison: null, personalBest: null }],
 		['history is unavailable', undefined]
 	])('does not offer last time when %s', (_, history) => {
-		render(LiveSet, { props: { target: setView(), history } });
+		render(LiveSet, { props: { target: setView(), history, isNext: true } });
 		expect(screen.queryByRole('button', { name: /Use last time/ })).not.toBeInTheDocument();
 	});
 
 	it('keeps what the Athlete typed when the page refreshes its data', async () => {
-		const { rerender } = render(LiveSet, { props: { target: setView(), history: undefined } });
+		const props = { history: undefined, isNext: true };
+		const { rerender } = render(LiveSet, { props: { ...props, target: setView() } });
 		await fireEvent.input(screen.getByLabelText('Reps'), { target: { value: '11' } });
-		await rerender({ target: setView(), history: undefined });
+		await rerender({ ...props, target: setView() });
 		expect(screen.getByLabelText('Reps')).toHaveValue(11);
 	});
 });
@@ -60,7 +114,7 @@ it.each([
 ] as const)('says that a set is %s and how to start it', (state, action) => {
 	render(LiveSet, {
 		props: {
-			target: setView({ state, capabilities: { ...none, canActivate: true } }),
+			target: setView({ state }),
 			history: undefined
 		}
 	});

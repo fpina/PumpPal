@@ -151,7 +151,10 @@ export function activateSetTarget(
 const isSamePerformance = (a: SetPerformance, b: SetPerformance) =>
 	a.reps === b.reps && a.weight === b.weight && a.weightUnit === b.weightUnit;
 
-/** Recording the same result again changes nothing, so a lost response can safely be retried. */
+/**
+ * A set needs no activation first: doing it is what counts. Recording the same result again changes
+ * nothing, so a lost response can safely be retried.
+ */
 export function recordSetResult(
 	session: TrainingSession,
 	setTargetId: number,
@@ -165,7 +168,7 @@ export function recordSetResult(
 		return accepted('completed', session);
 	}
 	if (progress.state === 'completed') return rejected('already_recorded');
-	if (progress.state !== 'active') return rejected('invalid_transition');
+	if (progress.state === 'skipped') return rejected('invalid_transition');
 	return accepted('completed', {
 		...session,
 		restEndsAt: progress.restSeconds ? new Date(at.getTime() + progress.restSeconds * 1000) : null,
@@ -226,7 +229,7 @@ export function setProgressCapabilities(
 	const active = lifecycle === 'active';
 	return {
 		canActivate: active && (state === 'planned' || state === 'skipped'),
-		canComplete: active && state === 'active',
+		canComplete: active && (state === 'planned' || state === 'active'),
 		canSkip: active && (state === 'planned' || state === 'active')
 	};
 }

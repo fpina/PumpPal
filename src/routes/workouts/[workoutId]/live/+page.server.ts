@@ -137,7 +137,7 @@ export const actions = {
 			trainingSessions.recordSetResult(athleteId, workoutId, { setTargetId: setId, ...result }),
 		messages: {
 			invalid: 'Check the actual reps and load.',
-			rejected: 'This Set Target is not active, so its Set Result was not saved.',
+			rejected: 'This set is no longer open, so its Set Result was not saved.',
 			operational: 'Could not record that Set Result.'
 		}
 	}),

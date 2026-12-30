@@ -38,16 +38,15 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 	await expect(page.getByText('0 / 2 sets complete')).toBeVisible();
 
 	const firstSet = page.locator('.live-set').first();
-	await firstSet.getByRole('button', { name: 'Activate Set Target' }).click();
 	await firstSet.getByLabel('Reps').fill('9');
 	await firstSet.getByLabel('Load').fill('102.5');
 	// The gym's connection drops: nothing typed is lost, and trying again records the set once.
 	await page.context().setOffline(true);
-	await firstSet.getByRole('button', { name: 'Record Set Result' }).click();
+	await firstSet.getByRole('button', { name: /^Done/ }).click();
 	await expect(firstSet.getByRole('alert')).toContainText('could not be reached');
 	await expect(firstSet.getByLabel('Load')).toHaveValue('102.5');
 	await page.context().setOffline(false);
-	await firstSet.getByRole('button', { name: 'Record Set Result' }).click();
+	await firstSet.getByRole('button', { name: /^Done/ }).click();
 	await expect(page.getByText('1 / 2 sets complete')).toBeVisible();
 	await expect(page.getByText('Rest timer')).toBeVisible();
 
@@ -59,9 +58,11 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 	await expect(page.getByText('Rest complete', { exact: true })).toBeVisible({ timeout: 5_000 });
 
 	const secondSet = page.locator('.live-set').nth(1);
-	await page.getByRole('button', { name: 'Start next set' }).click();
-	await expect(secondSet.getByLabel('Reps')).toBeVisible();
+	await page.getByRole('button', { name: 'Dismiss' }).click();
 	await expect(page.getByText('Rest complete', { exact: true })).toHaveCount(0);
+	await secondSet.getByRole('button', { name: '1 rep more' }).click();
+	await secondSet.getByRole('button', { name: '2.5 kg less' }).click();
+	await expect(secondSet.getByRole('button', { name: 'Done · 7 × 102.5 kg' })).toBeVisible();
 	await secondSet.getByRole('button', { name: 'Skip Set Target' }).click();
 	await expect(secondSet.getByText('Skipped', { exact: true })).toBeVisible();
 

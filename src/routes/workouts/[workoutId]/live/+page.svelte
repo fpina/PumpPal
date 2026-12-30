@@ -32,8 +32,7 @@
 		const { target, exerciseName } = next;
 		return {
 			setTargetId: target.id,
-			description: `${exerciseName}, set ${target.setNumber}, ${formatSetPerformance(target)}`,
-			canActivate: target.capabilities.canActivate
+			description: `${exerciseName}, set ${target.setNumber}, ${formatSetPerformance(target)}`
 		};
 	});
 	/** The set that the last submission was about, when it is still here to say so. */
@@ -72,7 +71,7 @@
 		<p class="progress-label">{completedCount} / {sets.length} sets complete</p>
 	</header>
 
-	<RestTimer {clock} {upNext} />
+	<RestTimer {clock} next={upNext?.description} />
 
 	{#if form?.message && !rejectedSetId}
 		<p class="status-message" role="alert">{form.message}</p>
