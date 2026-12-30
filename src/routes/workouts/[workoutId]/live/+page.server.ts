@@ -1,7 +1,14 @@
 import { logOperationalFailure } from '$lib/server/operational-log';
-import { previousPerformance, trainingQueries, trainingSessions } from '$lib/server/training';
+import {
+	previousPerformance,
+	targetSuggestions,
+	trainingQueries,
+	trainingSessions
+} from '$lib/server/training';
 import type { TransitionOutcome } from '$lib/training/application/training-session-commands';
+import type { TargetSuggestions } from '$lib/training/application/read-models';
 import type { AthleteId } from '$lib/training/domain/athlete-id';
+import { setWorkingTargetAction } from '$lib/server/workout-builder-action';
 import { positiveRouteId, requireAthleteId } from '$lib/server/workout-route';
 import {
 	liveSetSchema,
@@ -77,15 +84,22 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		throw error(500, 'Could not load this Training Session.');
 	}
 	if (!workout) throw error(404, 'Workout not found.');
-	if (workout.lifecycle !== 'active') return { workout, performance: null };
-
-	try {
-		return { workout, performance: await previousPerformance.forSession(athleteId, workout) };
-	} catch (cause) {
-		// History is a training aid: losing it must not stop the Athlete from recording sets.
-		logOperationalFailure('previous_performance.load', cause);
-		return { workout, performance: null };
+	if (workout.lifecycle !== 'active') {
+		return { workout, performance: null, suggestions: {} as TargetSuggestions };
 	}
+
+	// Both are training aids: losing them must not stop the Athlete from recording sets.
+	const [performance, suggestions] = await Promise.all([
+		previousPerformance.forSession(athleteId, workout).catch((cause) => {
+			logOperationalFailure('previous_performance.load', cause);
+			return null;
+		}),
+		targetSuggestions.forPrescription(athleteId, workout).catch((cause): TargetSuggestions => {
+			logOperationalFailure('workout.suggest_targets', cause);
+			return {};
+		})
+	]);
+	return { workout, performance, suggestions };
 };
 
 export const actions = {
@@ -119,6 +133,8 @@ export const actions = {
 			operational: 'Could not finish this Training Session.'
 		}
 	}),
+	// The page shows the new targets, so there is nothing to say.
+	setWorkingTarget: setWorkingTargetAction(''),
 	activateSetTarget: transitionAction({
 		operation: 'training_session.activate_set_target',
 		schema: setMutationSchema,

@@ -1,5 +1,9 @@
 <script lang="ts">
-	import type { SetPreviousPerformance, SetView } from '$lib/training/application/read-models';
+	import type {
+		ExerciseView,
+		SetPreviousPerformance,
+		SetView
+	} from '$lib/training/application/read-models';
 	import {
 		formatConvertedLoad,
 		formatSetPerformance,
@@ -7,8 +11,10 @@
 		type SetPerformance,
 		type WeightUnit
 	} from '$lib/training/domain/set-performance';
+	import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
 	import { untrack } from 'svelte';
 	import ActionForm from './ActionForm.svelte';
+	import LiveSuggestion from './LiveSuggestion.svelte';
 	import Stepper from './Stepper.svelte';
 
 	interface SetInput {
@@ -23,11 +29,13 @@
 		history: SetPreviousPerformance | undefined;
 		/** The set to do now, which is the one that can be recorded. */
 		isNext?: boolean;
+		/** What to aim for in the exercise this set belongs to. */
+		advice?: { entry: ExerciseView; suggestion: TargetSuggestion };
 		/** Why the last submission for this set was refused, when its form is gone. */
 		problem?: string;
 	}
 
-	let { target, history, isNext = false, problem }: Props = $props();
+	let { target, history, isNext = false, advice, problem }: Props = $props();
 
 	/** The smallest change that most gyms have plates for, one on each side. */
 	const LOAD_STEP = { kg: 2.5, lb: 5 };
@@ -136,6 +144,9 @@
 	{#if problem}<p class="field-error" role="alert">{problem}</p>{/if}
 
 	{#if isNext && target.capabilities.canComplete}
+		{#if advice}
+			<LiveSuggestion {...advice} {target} disabled={settling} onaccept={() => (edited = null)} />
+		{/if}
 		{#if previous && !matchesPrevious}
 			<button type="button" class="use-previous" onclick={() => (edited = asInput(previous))}
 				>Use last time: {formatSetPerformance(previous)}</button

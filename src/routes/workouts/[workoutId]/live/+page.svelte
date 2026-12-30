@@ -126,10 +126,12 @@
 					</header>
 					<div class="set-stack">
 						{#each entry.sets as target (target.id)}
+							{@const suggestion = data.suggestions[entry.exercise.id]}
 							<LiveSet
 								{target}
 								history={data.performance?.sets[target.id]}
 								isNext={target.id === upNext?.setTargetId}
+								advice={suggestion && { entry, suggestion }}
 								problem={target.id === rejectedSetId ? form?.message : undefined}
 							/>
 						{/each}

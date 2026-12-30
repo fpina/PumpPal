@@ -1,6 +1,6 @@
 import { logOperationalFailure } from '$lib/server/operational-log';
 import { targetSuggestions, trainingQueries } from '$lib/server/training';
-import { builderAction } from '$lib/server/workout-builder-action';
+import { builderAction, setWorkingTargetAction } from '$lib/server/workout-builder-action';
 import { positiveRouteId, requireAthleteId } from '$lib/server/workout-route';
 import type { TargetSuggestions } from '$lib/training/application/read-models';
 import {
@@ -12,7 +12,6 @@ import {
 	setMutationSchema,
 	updateSetSchema,
 	updateWorkoutSchema,
-	workingTargetSchema,
 	workoutExerciseMutationSchema,
 	workoutMutationSchema
 } from '$lib/types/workout.validation';
@@ -184,23 +183,7 @@ export const actions = {
 		}
 	}),
 
-	setWorkingTarget: builderAction({
-		intent: 'setWorkingTarget',
-		operation: 'workout.set_working_target',
-		schema: workingTargetSchema,
-		command: ({ workoutExerciseId, ...target }) => ({
-			type: 'set_working_target',
-			prescriptionExerciseId: workoutExerciseId,
-			...target
-		}),
-		messages: {
-			invalid: 'Check the target.',
-			notFound: EXERCISE_NOT_FOUND,
-			invalidTransition: 'These Set Targets can no longer be edited.',
-			operational: 'Could not use that target. Please try again.',
-			done: 'Set Targets updated.'
-		}
-	}),
+	setWorkingTarget: setWorkingTargetAction('Set Targets updated.'),
 
 	addSet: builderAction({
 		intent: 'addSet',

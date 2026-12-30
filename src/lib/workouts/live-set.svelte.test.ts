@@ -1,4 +1,5 @@
 import type { SetPreviousPerformance, SetView } from '$lib/training/application/read-models';
+import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -117,6 +118,57 @@ describe('the next set', () => {
 		await fireEvent.input(screen.getByLabelText('Reps'), { target: { value: '11' } });
 		await rerender({ ...props, target: setView() });
 		expect(screen.getByLabelText('Reps')).toHaveValue(11);
+	});
+});
+
+describe('a suggested target', () => {
+	const suggestion: TargetSuggestion = {
+		kind: 'increase',
+		target: { reps: 8, weight: 62.5, weightUnit: 'kg' },
+		setCount: 2,
+		reason: 'All target reps completed twice at 60 kg.'
+	};
+	const editable = { ...setView().capabilities, canEdit: true };
+	const warmUp = setView({ id: 6, weight: 40, capabilities: editable });
+	const first = setView({ id: 7, setNumber: 2, capabilities: editable });
+	const second = setView({ id: 8, setNumber: 3, capabilities: editable });
+
+	function show(target: SetView, sets: SetView[], advised: TargetSuggestion = suggestion) {
+		const exercise = { id: 3, name: 'Bench press', muscleGroup: null };
+		const entry = { id: 5, position: 1, notes: null, exercise, sets };
+		const advice = {
+			entry: { ...entry, capabilities: { canRemove: true } },
+			suggestion: advised
+		};
+		render(LiveSet, { props: { target, history: undefined, isNext: true, advice } });
+		return screen.queryByRole('button', { name: /^Use suggested/ });
+	}
+
+	it('is offered with its reason, for all working sets at once', () => {
+		const accept = show(first, [warmUp, first, second])!;
+		expect(accept).toHaveTextContent('Use suggested 8 × 62.5 kg for 2 sets');
+		expect(screen.getByText(suggestion.reason)).toBeVisible();
+		// Nothing changes until it is accepted.
+		expect(button('Done · 8 × 60 kg')).toBeEnabled();
+		expect(Object.fromEntries(new FormData(accept.closest('form')!))).toEqual({
+			workoutExerciseId: '5',
+			setCount: '2',
+			reps: '8',
+			weight: '62.5',
+			weightUnit: 'kg'
+		});
+	});
+
+	const planned = { ...first, weight: 62.5 };
+	const done = setView({ id: 7, state: 'completed', capabilities: none });
+	it.each<[string, SetView, SetView[], TargetSuggestion?]>([
+		['during a warm-up', warmUp, [warmUp, first, second]],
+		['when it is the target already', planned, [warmUp, planned]],
+		['once a working set is done', second, [done, second]],
+		['when there is none', first, [first], { kind: 'none', reason: 'Too early.' }]
+	])('is not offered %s', (_, target, sets, advised) => {
+		expect(show(target, sets, advised)).toBeNull();
+		expect(screen.queryByText('Too early.')).toBeNull();
 	});
 });
 

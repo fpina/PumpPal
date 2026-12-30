@@ -4,7 +4,7 @@ test('an Athlete gets a suggested target after two good sessions and accepts it'
 	page,
 	athlete
 }) => {
-	test.setTimeout(60_000);
+	test.setTimeout(90_000);
 	await athlete.register({ name: 'Suggestion Athlete', emailPrefix: 'suggestion' });
 
 	await page.getByRole('link', { name: /New workout/i }).click();
@@ -35,4 +35,32 @@ test('an Athlete gets a suggested target after two good sessions and accepts it'
 	await page.getByRole('button', { name: 'Use for 1 set' }).click();
 	await expect(page.getByText('Set Target: 8 reps · 102.5 kg')).toBeVisible();
 	await expect(page.getByText('Already your target')).toBeVisible();
+
+	// "Train again" skips the plan, so the next suggestion waits at the set itself.
+	const train = async (done: string) => {
+		await page.getByRole('button', { name: done }).click();
+		await expect(page.getByText('1 / 1 sets complete')).toBeVisible();
+		await page.getByRole('button', { name: 'Finish Training Session' }).click();
+		await page.getByRole('button', { name: 'Finish now' }).click();
+		await expect(page.getByText('Session locked.')).toBeVisible();
+		await page.goto('/');
+		await page.getByRole('button', { name: /^Train again/ }).click();
+	};
+	await page.getByRole('link', { name: 'Start Training Session' }).click();
+	await page.getByRole('button', { name: 'Start Training Session' }).click();
+	const suggested = page.getByRole('button', { name: /^Use suggested/ });
+	await expect(page.getByRole('button', { name: 'Done · 8 × 102.5 kg' })).toBeVisible();
+	await expect(suggested).toHaveCount(0);
+	await train('Done · 8 × 102.5 kg');
+	await train('Done · 8 × 102.5 kg');
+
+	await expect(page.getByText('All target reps completed twice at 102.5 kg.')).toBeVisible();
+	// Accepting also replaces what was typed for this set.
+	await page.getByRole('button', { name: '1 rep less' }).click();
+	await page.getByRole('button', { name: 'Use suggested 8 × 105 kg' }).click();
+	await expect(page.getByRole('button', { name: 'Done · 8 × 105 kg' })).toBeVisible();
+	await expect(suggested).toHaveCount(0);
+	// The next copy starts from the accepted target.
+	await train('Done · 8 × 105 kg');
+	await expect(page.getByRole('button', { name: 'Done · 8 × 105 kg' })).toBeVisible();
 });
