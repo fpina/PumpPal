@@ -4,7 +4,13 @@ import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import LiveSet from './LiveSet.svelte';
 
-const none = { canActivate: false, canComplete: false, canSkip: false, canEdit: false };
+const none = {
+	canActivate: false,
+	canComplete: false,
+	canSkip: false,
+	canUndo: false,
+	canEdit: false
+};
 
 function setView(change: Partial<SetView> = {}): SetView {
 	return {
@@ -16,7 +22,13 @@ function setView(change: Partial<SetView> = {}): SetView {
 		restSeconds: 90,
 		state: 'planned',
 		result: null,
-		capabilities: { canActivate: true, canComplete: true, canSkip: true, canEdit: false },
+		capabilities: {
+			canActivate: true,
+			canComplete: true,
+			canSkip: true,
+			canUndo: false,
+			canEdit: false
+		},
 		...change
 	};
 }
@@ -121,6 +133,16 @@ it.each([
 	expect(screen.getByRole('article')).toHaveTextContent(`1, ${state}`);
 	expect(screen.getByRole('button', { name: action })).toBeEnabled();
 	expect(screen.queryByLabelText('Reps')).not.toBeInTheDocument();
+});
+
+it('offers to undo the set that was recorded last', () => {
+	const target = setView({
+		state: 'completed',
+		capabilities: { ...none, canUndo: true },
+		result: { reps: 9, weight: 60, weightUnit: 'kg', completedAt: new Date(0) }
+	});
+	render(LiveSet, { props: { target, history: undefined } });
+	expect(button('Undo set 1, 9 × 60 kg')).toBeEnabled();
 });
 
 it('shows a finished set as its result, with the target only when they differ', async () => {

@@ -9,7 +9,9 @@ import {
 	recordSetResult,
 	reopen,
 	skipSetTarget,
+	setProgressCapabilities,
 	start,
+	undoSetResult,
 	type SessionDecision,
 	type SetProgressState,
 	type TrainingSession
@@ -94,6 +96,7 @@ describe('Training Session lifecycle', () => {
 		['activate a Set Target before starting', activateSetTarget(planned, 1, START)],
 		['skip a Set Target after finishing', skipSetTarget(finished, 1)],
 		['record a Set Result after finishing', recordSetResult(finished, 1, performed, START)],
+		['undo a Set Result after finishing', undoSetResult(finished, 1)],
 		['dismiss a rest after finishing', dismissRest(finished)]
 	])('does not %s', (_, decision) => {
 		expect(decision).toEqual(invalid);
@@ -174,5 +177,57 @@ describe('Set Progress', () => {
 		const before = structuredClone(active);
 		withFirstSet('completed');
 		expect(active).toEqual(before);
+	});
+});
+
+describe('undoing a Set Result', () => {
+	const first = withFirstSet('completed');
+	const both = accept(recordSetResult(first, 2, performed, at('10:05:00')));
+	const undoable = (session: TrainingSession) =>
+		session.sets
+			.filter((entry) => setProgressCapabilities(session, entry).canUndo)
+			.map(({ setTargetId }) => setTargetId);
+
+	it('opens the last recorded set again without its result or rest', () => {
+		const undone = accept(undoSetResult(first, 1));
+		expect(undone.sets[0]).toMatchObject({ state: 'active', result: null });
+		expect(undone.restEndsAt).toBeNull();
+		expect(accept(recordSetResult(undone, 1, { ...performed, reps: 9 }, START)).sets[0]).toEqual({
+			...first.sets[0],
+			result: { ...performed, reps: 9, completedAt: START }
+		});
+	});
+
+	it('takes results back from the last to the first', () => {
+		expect(undoable(both)).toEqual([2]);
+		expect(undoSetResult(both, 1)).toEqual(invalid);
+		const undone = accept(undoSetResult(both, 2));
+		expect(undoable(undone)).toEqual([1]);
+		const undoneTwice = accept(undoSetResult(undone, 1));
+		expect([stateOf(undoneTwice, 1), stateOf(undoneTwice, 2)]).toEqual(['active', 'planned']);
+	});
+
+	it('goes by when a set was recorded, not by where it stands', () => {
+		const secondFirst = accept(recordSetResult(active, 2, performed, START));
+		const session = accept(recordSetResult(secondFirst, 1, performed, at('10:05:00')));
+		expect(undoable(session)).toEqual([1]);
+	});
+
+	it('changes nothing when it is repeated, or when there is no result', () => {
+		const undone = accept(undoSetResult(first, 1));
+		expect(accept(undoSetResult(undone, 1))).toBe(undone);
+		expect(undoSetResult(active, 1)).toEqual(invalid);
+		expect(undoSetResult(withFirstSet('skipped'), 1)).toEqual(invalid);
+	});
+
+	it('never reaches back into a Training Segment that was finished', () => {
+		const finished = accept(finish(first, at('10:30:00')));
+		const reopened = accept(reopen(finished, at('18:00:00')));
+		expect([undoable(finished), undoable(reopened)]).toEqual([[], []]);
+		expect(undoSetResult(reopened, 1)).toEqual(invalid);
+
+		const recorded = accept(recordSetResult(reopened, 2, performed, at('18:05:00')));
+		expect(undoable(recorded)).toEqual([2]);
+		expect(undoable(accept(undoSetResult(recorded, 2)))).toEqual([]);
 	});
 });

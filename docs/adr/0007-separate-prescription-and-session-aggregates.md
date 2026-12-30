@@ -8,7 +8,7 @@ A Workout Prescription and its Training Session are two aggregates with their ow
 2. **Zero or one session per prescription.** Training again means repeating the prescription. A planned session or planned set is the absence of a row, not a stored state, so nothing about a session exists before it starts.
 3. **Set Progress** names where a Set Target stands within a Training Session. The session owns it; the prescription never stores it.
 4. **Deletion.** A prescription can be deleted, along with its session, until it has a Set Result or was ever finished. A session started by accident is not history.
-5. **Correction.** Completed Set Results stay uneditable, as ADR 0001 decided. Correction still needs its own revision model.
+5. **Correction.** Completed Set Results stay uneditable, as ADR 0001 decided. Correction still needs its own revision model. ADR 0009 lets an Athlete undo only the last one while training.
 
 ## Structure
 

@@ -195,6 +195,46 @@ export function skipSetTarget(
 	});
 }
 
+/**
+ * The Set Target whose Set Result can still be undone: the last one recorded in the running Training
+ * Segment. Anything older is history.
+ */
+function undoableSetTargetId(session: Pick<TrainingSession, 'segments' | 'sets'>) {
+	const since = activeSince(session);
+	if (!since) return null;
+	let last: { setTargetId: number; completedAt: Date } | null = null;
+	for (const { setTargetId, result } of session.sets) {
+		if (!result || result.completedAt < since) continue;
+		if (!last || result.completedAt >= last.completedAt) {
+			last = { setTargetId, completedAt: result.completedAt };
+		}
+	}
+	return last?.setTargetId ?? null;
+}
+
+/**
+ * Takes the last Set Result back and returns to its set, without a rest. Undoing a set that is
+ * already open again changes nothing, so a lost response can safely be retried.
+ */
+export function undoSetResult(
+	session: TrainingSession,
+	setTargetId: number
+): SessionDecision<'undone'> {
+	const found = findSet(session, setTargetId);
+	if (!found.ok) return found;
+	if (found.progress.state === 'active') return accepted('undone', session);
+	if (undoableSetTargetId(session) !== setTargetId) return rejected('invalid_transition');
+	return accepted('undone', {
+		...session,
+		restEndsAt: null,
+		sets: replaceSet(returnActiveToPlanned(session.sets), {
+			...found.progress,
+			state: 'active',
+			result: null
+		})
+	});
+}
+
 export function dismissRest(session: TrainingSession): SessionDecision<'rest_dismissed'> {
 	if (session.lifecycle !== 'active') return rejected('invalid_transition');
 	return accepted('rest_dismissed', { ...session, restEndsAt: null });
@@ -220,16 +260,18 @@ export interface SetProgressCapabilities {
 	canActivate: boolean;
 	canComplete: boolean;
 	canSkip: boolean;
+	canUndo: boolean;
 }
 
 export function setProgressCapabilities(
-	lifecycle: SessionLifecycle,
-	state: SetProgressState
+	session: Pick<TrainingSession, 'lifecycle' | 'segments' | 'sets'>,
+	{ setTargetId, state }: Pick<SetProgress, 'setTargetId' | 'state'>
 ): SetProgressCapabilities {
-	const active = lifecycle === 'active';
+	const active = session.lifecycle === 'active';
 	return {
 		canActivate: active && (state === 'planned' || state === 'skipped'),
 		canComplete: active && (state === 'planned' || state === 'active'),
-		canSkip: active && (state === 'planned' || state === 'active')
+		canSkip: active && (state === 'planned' || state === 'active'),
+		canUndo: active && undoableSetTargetId(session) === setTargetId
 	};
 }

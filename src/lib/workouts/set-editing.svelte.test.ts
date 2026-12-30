@@ -15,7 +15,13 @@ function setView(change: Partial<SetView> = {}): SetView {
 		restSeconds: 90,
 		state: 'planned',
 		result: null,
-		capabilities: { canActivate: false, canComplete: false, canSkip: false, canEdit: true },
+		capabilities: {
+			canActivate: false,
+			canComplete: false,
+			canSkip: false,
+			canUndo: false,
+			canEdit: true
+		},
 		...change
 	};
 }
@@ -159,7 +165,13 @@ describe('adding a Set Target', () => {
 });
 
 it('offers nothing that the Workout Prescription no longer allows', () => {
-	const frozen = { canActivate: false, canComplete: false, canSkip: false, canEdit: false };
+	const frozen = {
+		canActivate: false,
+		canComplete: false,
+		canSkip: false,
+		canUndo: false,
+		canEdit: false
+	};
 	show({
 		editable: false,
 		canRemove: false,

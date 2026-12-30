@@ -101,7 +101,7 @@ export function trainingQueries(database: Database) {
 						muscleGroup: entry.exercise.muscleGroup
 					},
 					sets: entry.targets.map((target) => {
-						const { state, result } = progress.get(target.id)!;
+						const entryProgress = progress.get(target.id)!;
 						return {
 							id: target.id,
 							setNumber: target.setNumber,
@@ -109,10 +109,10 @@ export function trainingQueries(database: Database) {
 							weight: target.weight,
 							weightUnit: target.weightUnit,
 							restSeconds: target.restSeconds,
-							state,
-							result,
+							state: entryProgress.state,
+							result: entryProgress.result,
 							capabilities: {
-								...setProgressCapabilities(session.lifecycle, state),
+								...setProgressCapabilities(session, entryProgress),
 								canEdit: canEditSetTarget(facts, target.id)
 							}
 						};

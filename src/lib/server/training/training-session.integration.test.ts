@@ -289,6 +289,61 @@ describe('Training Session lifecycle', () => {
 		}
 	);
 
+	databaseTest('undoes the last Set Result so it can be recorded again', async ({ harness }) => {
+		const athlete = await harness.athlete();
+		const exercise = await harness.catalogExercise();
+		const prescription = await createPrescription(athlete.id, {
+			name: 'Wrong tap',
+			date: '2026-07-13'
+		});
+		const entry = await addPrescriptionExercise(athlete.id, {
+			prescriptionId: prescription.id,
+			exerciseId: exercise.id
+		});
+		const target = await addSetTarget(athlete.id, {
+			prescriptionExerciseId: entry.id,
+			setNumber: 1,
+			reps: 8,
+			restSeconds: 90
+		});
+		const undo = (athleteId = athlete.id) =>
+			trainingSessions.undoSetResult(athleteId, prescription.id, target.id);
+		const record = (reps: number) =>
+			trainingSessions.recordSetResult(athlete.id, prescription.id, {
+				setTargetId: target.id,
+				reps,
+				weightUnit: 'kg'
+			});
+		await trainingSessions.start(athlete.id, prescription.id);
+		await record(8);
+
+		const stranger = await harness.athlete();
+		expect(await undo(stranger.id)).toEqual({ ok: false, code: 'not_found' });
+		const recorded = await trainingQueries.get(athlete.id, prescription.id);
+		expect(recorded?.exercises[0].sets[0].capabilities).toMatchObject({
+			canUndo: true,
+			canEdit: false
+		});
+
+		const undone = { ok: true, transition: 'undone' };
+		expect(await Promise.all([undo(), undo()])).toEqual([undone, undone]);
+		const open = await trainingQueries.get(athlete.id, prescription.id);
+		expect(open?.restEndsAt).toBeNull();
+		expect(open?.exercises[0].sets[0]).toMatchObject({
+			state: 'active',
+			result: null,
+			capabilities: { canUndo: false, canEdit: true }
+		});
+
+		expect(await record(9)).toEqual({ ok: true, transition: 'completed' });
+		const again = await trainingQueries.get(athlete.id, prescription.id);
+		expect(again?.exercises[0].sets[0].result?.reps).toBe(9);
+
+		await trainingSessions.finish(athlete.id, prescription.id);
+		await trainingSessions.reopen(athlete.id, prescription.id);
+		expect(await undo()).toEqual({ ok: false, code: 'invalid_transition' });
+	});
+
 	databaseTest('skips and restores an unfinished Set Target', async ({ harness }) => {
 		const athlete = await harness.athlete();
 		const exercise = await harness.catalogExercise();

@@ -112,7 +112,7 @@
 		</div>
 	</div>
 
-	{#if target.state === 'skipped' || history?.comparison || history?.personalBest}
+	{#if target.state === 'skipped' || history?.comparison || history?.personalBest || target.capabilities.canUndo}
 		<div class="set-feedback">
 			{#if target.state === 'skipped'}<span>Skipped</span>{/if}
 			{#if history?.comparison}
@@ -120,6 +120,15 @@
 			{/if}
 			{#if history?.personalBest}
 				<span class="personal-best">{personalBestLabels[history.personalBest]}</span>
+			{/if}
+			{#if target.capabilities.canUndo}
+				<ActionForm action="?/undoSetResult" fields={{ setId: target.id }} class="undo">
+					<button
+						type="submit"
+						class="button-ghost"
+						aria-label={`Undo set ${target.setNumber}, ${resultText}`}>Undo</button
+					>
+				</ActionForm>
 			{/if}
 		</div>
 	{/if}
@@ -225,6 +234,7 @@
 	.set-feedback {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: 0.5rem;
 		margin: 0.6rem 0 0 2.95rem;
 	}
@@ -235,6 +245,9 @@
 		color: #d3ddd8;
 		font-size: 0.8rem;
 		font-weight: 800;
+	}
+	.set-feedback :global(.undo) {
+		margin-left: auto;
 	}
 	.set-feedback .comparison-up {
 		background: rgba(200, 255, 61, 0.12);

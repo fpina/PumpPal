@@ -8,6 +8,7 @@ import {
 	reopen,
 	skipSetTarget,
 	start,
+	undoSetResult,
 	type SessionDecision,
 	type SessionRejection,
 	type TrainingSession
@@ -71,6 +72,9 @@ export function createTrainingSessionCommands(unitOfWork: TrainingUnitOfWork, no
 
 		skipSetTarget: (athleteId: AthleteId, prescriptionId: number, setTargetId: number) =>
 			transition(athleteId, prescriptionId, (session) => skipSetTarget(session, setTargetId)),
+
+		undoSetResult: (athleteId: AthleteId, prescriptionId: number, setTargetId: number) =>
+			transition(athleteId, prescriptionId, (session) => undoSetResult(session, setTargetId)),
 
 		dismissRest: (athleteId: AthleteId, prescriptionId: number) =>
 			transition(athleteId, prescriptionId, dismissRest)

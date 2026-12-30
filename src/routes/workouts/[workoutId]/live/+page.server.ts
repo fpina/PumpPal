@@ -152,6 +152,17 @@ export const actions = {
 			operational: 'Could not skip that Set Target.'
 		}
 	}),
+	undoSetResult: transitionAction({
+		operation: 'training_session.undo_set_result',
+		schema: setMutationSchema,
+		command: (athleteId, workoutId, { setId }) =>
+			trainingSessions.undoSetResult(athleteId, workoutId, setId),
+		messages: {
+			invalid: 'Invalid set.',
+			rejected: 'Only the set you recorded last can be undone.',
+			operational: 'Could not undo that Set Result.'
+		}
+	}),
 	dismissRest: transitionAction({
 		operation: 'training_session.dismiss_rest',
 		schema: z.object({}),

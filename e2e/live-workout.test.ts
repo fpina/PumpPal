@@ -50,6 +50,14 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 	await expect(page.getByText('1 / 2 sets complete')).toBeVisible();
 	await expect(page.getByText('Rest timer')).toBeVisible();
 
+	// A wrong tap can be taken back, with what was typed still there.
+	await firstSet.getByRole('button', { name: 'Undo set 1' }).click();
+	await expect(page.getByText('0 / 2 sets complete')).toBeVisible();
+	await expect(page.getByText('Rest timer')).toHaveCount(0);
+	await expect(firstSet.getByLabel('Load')).toHaveValue('102.5');
+	await firstSet.getByRole('button', { name: 'Done · 9 × 102.5 kg' }).click();
+	await expect(page.getByText('1 / 2 sets complete')).toBeVisible();
+
 	await page.reload();
 	await expect(page.getByText('1 / 2 sets complete')).toBeVisible();
 	await expect(firstSet.getByText('Target 8 × 100 kg')).toBeVisible();
@@ -101,6 +109,7 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 	await page.getByRole('button', { name: 'Reopen Training Session' }).click();
 	await expect(page.getByRole('button', { name: 'Finish Training Session' })).toBeVisible();
 	await expect(page.locator('.live-set').first().getByText('9 × 102.5 kg')).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Undo/ })).toHaveCount(0);
 	await expect(
 		page.locator('.live-set').first().getByRole('button', { name: 'Activate Set Target' })
 	).toHaveCount(0);
