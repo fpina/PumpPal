@@ -4,12 +4,10 @@ const mocks = vi.hoisted(() => {
 	return { execute: vi.fn() };
 });
 
-vi.mock('$lib/server/services/workout-builder', () => ({
-	workoutBuilder: {
-		execute: mocks.execute,
-		listAvailableExercises: vi.fn(),
-		listPrescriptions: vi.fn()
-	}
+vi.mock('$lib/server/training', () => ({
+	workoutBuilder: { execute: mocks.execute },
+	targetSuggestions: { forPrescription: vi.fn() },
+	trainingQueries: { get: vi.fn(), listAvailableExercises: vi.fn() }
 }));
 
 import { actions } from '../../routes/workouts/[workoutId]/+page.server';
@@ -17,6 +15,7 @@ import { actions } from '../../routes/workouts/[workoutId]/+page.server';
 function addSetRequest() {
 	const formData = new FormData();
 	formData.set('workoutExerciseId', '1');
+	formData.set('knownSetCount', '0');
 	formData.set('setNumber', '1');
 	formData.set('reps', '8');
 	formData.set('weight', '');
@@ -26,6 +25,7 @@ function addSetRequest() {
 
 	return {
 		request: new Request('http://localhost/workouts/1', { method: 'POST', body: formData }),
+		params: { workoutId: '1' },
 		locals: { user: { id: 'athlete-id' } }
 	} as never;
 }
@@ -47,6 +47,43 @@ describe('workout detail actions', () => {
 			data: { message: 'Prescription Exercise not found.' }
 		});
 		expect(operationalLog).not.toHaveBeenCalled();
+	});
+
+	it('returns what was typed and the error of each field', async () => {
+		const formData = new FormData();
+		formData.set('workoutExerciseId', '1');
+		formData.set('knownSetCount', '0');
+		formData.set('setNumber', '1');
+		formData.set('reps', '-3');
+		formData.set('weightUnit', 'lb');
+		const result = await actions.addSet({
+			request: new Request('http://localhost/workouts/1', { method: 'POST', body: formData }),
+			params: { workoutId: '1' },
+			locals: { user: { id: 'athlete-id' } }
+		} as never);
+
+		expect(result).toMatchObject({
+			status: 400,
+			data: {
+				intent: 'addSet',
+				errors: { reps: ['Reps cannot be negative.'] },
+				values: { reps: '-3', weight: '', weightUnit: 'lb' }
+			}
+		});
+		expect(mocks.execute).not.toHaveBeenCalled();
+	});
+
+	it('refuses a form that names another workout', async () => {
+		const formData = new FormData();
+		formData.set('workoutId', '2');
+		const result = await actions.deleteWorkout({
+			request: new Request('http://localhost/workouts/1', { method: 'POST', body: formData }),
+			params: { workoutId: '1' },
+			locals: { user: { id: 'athlete-id' } }
+		} as never);
+
+		expect(result).toMatchObject({ status: 400 });
+		expect(mocks.execute).not.toHaveBeenCalled();
 	});
 
 	it('maps an invalid transition to a conflict response', async () => {

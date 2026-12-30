@@ -3,9 +3,30 @@
 	import { formatWorkoutDate } from '$lib/workout-date';
 
 	let { data } = $props();
+
+	const lifecycleLabels = { planned: 'Planned', active: 'In progress', finished: 'Finished' };
 </script>
 
+<svelte:head><title>Your training · PumpPal</title></svelte:head>
+
 <div class="space-y-10">
+	{#if data.active.length > 0}
+		<section aria-label="Training in progress" class="grid gap-3">
+			{#each data.active as workout (workout.id)}
+				<a
+					href={resolve('/workouts/[workoutId]/live', { workoutId: String(workout.id) })}
+					class="flex items-center justify-between gap-4 rounded-2xl border border-[#c8ff3d]/45 bg-[#c8ff3d]/8 px-5 py-4 text-white no-underline hover:bg-[#c8ff3d]/14"
+				>
+					<span>
+						<strong class="block text-lg font-black">{workout.name || 'Untitled workout'}</strong>
+						<span class="text-sm text-[#b1c0b8]">Training in progress. The clock is running.</span>
+					</span>
+					<span class="flex-none font-black text-[#c8ff3d]">Resume →</span>
+				</a>
+			{/each}
+		</section>
+	{/if}
+
 	<section class="sport-stripe surface relative px-6 py-8 sm:px-10 sm:py-11">
 		<div class="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
 			<div class="max-w-2xl">
@@ -19,7 +40,7 @@
 				</p>
 			</div>
 			<div class="flex flex-wrap items-end gap-7">
-				<div class="metric"><strong>{data.workouts.length}</strong><span>Total sessions</span></div>
+				<div class="metric"><strong>{data.total}</strong><span>Workouts</span></div>
 				<a href={resolve('/workouts/new')} class="button-primary">
 					<svg
 						viewBox="0 0 24 24"
@@ -75,7 +96,7 @@
 							<p
 								class="m-0 text-[0.68rem] font-extrabold uppercase tracking-[0.14em] text-[#3ee8cf]"
 							>
-								{formatWorkoutDate(workout.date)}
+								{formatWorkoutDate(workout.date)} · {lifecycleLabels[workout.lifecycle]}
 							</p>
 							<h3 class="mt-2 text-xl font-black tracking-tight">
 								{workout.name || 'Untitled workout'}
@@ -94,6 +115,17 @@
 					</li>
 				{/each}
 			</ul>
+			{#if data.workouts.length < data.total}
+				<div class="mt-7 text-center">
+					<a
+						href={resolve('/') + `?pages=${data.pages + 1}`}
+						class="button-secondary"
+						data-sveltekit-noscroll
+						data-sveltekit-keepfocus
+						data-sveltekit-replacestate>Show older workouts</a
+					>
+				</div>
+			{/if}
 		{:else}
 			<div class="surface flex flex-col items-center px-6 py-14 text-center">
 				<span class="grid size-16 place-items-center rounded-2xl bg-[#c8ff3d]/8 text-[#c8ff3d]"

@@ -34,9 +34,9 @@ test('a Custom Exercise is visible only to its owning Athlete', async ({ page, a
 			origin: 'http://localhost:4173',
 			'x-sveltekit-action': 'true'
 		},
-		form: { exerciseId: ownerExerciseId!, order: '1', notes: '' }
+		form: { exerciseId: ownerExerciseId!, knownExerciseCount: '0', order: '1', notes: '' }
 	});
-	expect(await unauthorizedAdd.json()).toMatchObject({ type: 'failure' });
+	expect(await unauthorizedAdd.json()).toMatchObject({ type: 'failure', status: 404 });
 	await page.reload();
 	await expect(page.getByRole('heading', { name: customExercise })).toHaveCount(0);
 

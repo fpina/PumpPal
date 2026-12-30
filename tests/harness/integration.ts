@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { db } from '$lib/server/db';
 import { exercise, user } from '$lib/server/db/schema';
+import { athleteId } from '$lib/training/domain/athlete-id';
 import postgres from 'postgres';
 import { test as vitestTest } from 'vitest';
 import { resetTestDatabase } from './database';
@@ -26,7 +27,7 @@ export class DatabaseTestHarness {
 				updatedAt: now
 			})
 			.returning();
-		return created;
+		return { ...created, id: athleteId(created.id) };
 	}
 
 	async catalogExercise(name = `Catalog Exercise ${randomUUID()}`) {

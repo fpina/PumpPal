@@ -8,58 +8,99 @@ function isValidCalendarDate(value: string) {
 	);
 }
 
-export const createWorkoutSchema = z.object({
+const workoutDetails = z.object({
 	name: z.string().trim().max(255, 'Name must be 255 characters or fewer.').optional(),
 	date: z
 		.string()
 		.regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid date.')
-		.refine(isValidCalendarDate, 'Enter a valid date.'),
+		.refine(isValidCalendarDate, 'Enter a valid date.')
+		// A mistyped year such as 0202 or 2206 would stretch every chart over centuries.
+		.refine((date) => date >= '1900' && date < '2100', 'Enter a year from 1900 to 2099.'),
 	notes: z.string().trim().max(2000, 'Notes must be 2,000 characters or fewer.').optional()
 });
 
-export const updateWorkoutSchema = createWorkoutSchema.extend({
+export const createWorkoutSchema = workoutDetails.extend({
+	creationToken: z.string().uuid('Reload the page, then try again.')
+});
+
+export const updateWorkoutSchema = workoutDetails.extend({
 	workoutId: z.coerce.number().int().positive('Workout Prescription is required.')
 });
 
-const optionalInteger = (minimum = 0) =>
-	z.preprocess(
-		(value) => (value === '' || value === null ? undefined : value),
-		z.coerce.number().int().min(minimum).optional()
-	);
+const optional = (number: z.ZodCoercedNumber) =>
+	z.preprocess((value) => (value === '' || value === null ? undefined : value), number.optional());
 
-const optionalNumber = (minimum = 0) =>
-	z.preprocess(
-		(value) => (value === '' || value === null ? undefined : value),
-		z.coerce.number().min(minimum).optional()
-	);
+const position = optional(z.coerce.number().int().min(0));
+const load = optional(
+	z.coerce
+		.number()
+		.min(0, 'Weight cannot be negative.')
+		.max(10_000, 'Weight must be 10,000 or less.')
+);
+const rest = optional(
+	z.coerce
+		.number()
+		.int('Rest must be in whole seconds.')
+		.min(0, 'Rest cannot be negative.')
+		.max(10_000, 'Rest must be 10,000 seconds or less.')
+);
+const reps = z.coerce
+	.number()
+	.int('Reps must be a whole number.')
+	.min(0, 'Reps cannot be negative.')
+	.max(10_000, 'Reps must be 10,000 or fewer.');
 
 export const addExerciseSchema = z.object({
 	exerciseId: z.coerce.number().int().positive('Choose an exercise.'),
-	order: optionalInteger(),
+	knownExerciseCount: z.coerce.number().int().min(0),
+	order: position,
 	notes: z.string().trim().max(1000, 'Notes must be 1,000 characters or fewer.').optional()
 });
 
 export const createExerciseSchema = z.object({
-	name: z.string().trim().min(2, 'Exercise name must be at least 2 characters.').max(255),
-	muscleGroup: z.string().trim().max(100).optional(),
-	order: optionalInteger()
+	name: z
+		.string()
+		.trim()
+		.min(2, 'Exercise name must be at least 2 characters.')
+		.max(255, 'Exercise name must be 255 characters or fewer.'),
+	muscleGroup: z
+		.string()
+		.trim()
+		.max(100, 'Muscle group must be 100 characters or fewer.')
+		.optional(),
+	order: position
 });
 
-export const addSetSchema = z.object({
+const setTarget = z.object({
 	workoutExerciseId: z.coerce.number().int().positive('Prescription Exercise is required.'),
 	setNumber: z.coerce.number().int().positive('Set number must be positive.'),
-	reps: z.coerce.number().int().min(0, 'Reps cannot be negative.').max(10_000),
-	weight: optionalNumber(),
+	reps,
+	weight: load,
 	weightUnit: z.enum(['kg', 'lb']),
-	restTimeSeconds: optionalInteger()
+	restTimeSeconds: rest
 });
 
-export const updateSetSchema = addSetSchema.extend({
+export const addSetSchema = setTarget.extend({
+	knownSetCount: z.coerce.number().int().min(0)
+});
+
+export const workingTargetSchema = setTarget
+	.pick({ workoutExerciseId: true, weight: true, weightUnit: true })
+	.extend({
+		reps: reps.min(1, 'Aim for at least one rep.'),
+		setCount: z.coerce.number().int().min(1).max(20)
+	});
+
+export const updateSetSchema = setTarget.extend({
 	setId: z.coerce.number().int().positive('Set is required.')
 });
 
 export const workoutExerciseMutationSchema = z.object({
 	workoutExerciseId: z.coerce.number().int().positive('Prescription Exercise is required.')
+});
+
+export const moveExerciseSchema = workoutExerciseMutationSchema.extend({
+	order: z.coerce.number().int().positive('Choose a valid position.')
 });
 
 export const setMutationSchema = z.object({
@@ -72,12 +113,12 @@ export const workoutMutationSchema = z.object({
 
 export const repeatWorkoutSchema = workoutMutationSchema.extend({
 	repeatToken: z.string().uuid('Repeat request is invalid.'),
-	date: createWorkoutSchema.shape.date
+	date: workoutDetails.shape.date
 });
 
 export const liveSetSchema = setMutationSchema.extend({
-	reps: z.coerce.number().int().min(0, 'Reps cannot be negative.').max(10_000),
-	weight: optionalNumber(),
+	reps,
+	weight: load,
 	weightUnit: z.enum(['kg', 'lb'])
 });
 

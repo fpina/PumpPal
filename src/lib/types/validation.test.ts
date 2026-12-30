@@ -38,14 +38,45 @@ describe('authentication validation', () => {
 });
 
 describe('workout validation', () => {
+	it.each([
+		['1900-01-01', true],
+		['2099-12-31', true],
+		['0202-12-20', false],
+		['2206-12-20', false]
+	])('checks the year of %s', (date, accepted) => {
+		const workout = { creationToken: crypto.randomUUID(), date };
+		assert.strictEqual(createWorkoutSchema.safeParse(workout).success, accepted);
+		const repeat = { workoutId: '1', repeatToken: crypto.randomUUID(), date };
+		assert.strictEqual(repeatWorkoutSchema.safeParse(repeat).success, accepted);
+	});
+
+	it.each([
+		['reps', 'Reps must be 10,000 or fewer.'],
+		['weight', 'Weight must be 10,000 or less.'],
+		['restTimeSeconds', 'Rest must be 10,000 seconds or less.']
+	])('says what is wrong with %s the database could not hold', (field, message) => {
+		const set = {
+			workoutExerciseId: '2',
+			knownSetCount: '0',
+			setNumber: '1',
+			reps: '8',
+			weightUnit: 'kg'
+		};
+		assert.isTrue(addSetSchema.safeParse({ ...set, [field]: '10000' }).success);
+		const { error } = addSetSchema.safeParse({ ...set, [field]: '99999999999' });
+		assert.deepEqual(error?.flatten().fieldErrors, { [field]: [message] });
+	});
+
 	it('accepts form-shaped workout and set values', () => {
 		const workout = createWorkoutSchema.safeParse({
+			creationToken: crypto.randomUUID(),
 			name: 'Push day',
 			date: '2026-07-11',
 			notes: ''
 		});
 		const workoutSet = addSetSchema.safeParse({
 			workoutExerciseId: '2',
+			knownSetCount: '0',
 			setNumber: '1',
 			reps: '8',
 			weight: '72.5',

@@ -26,6 +26,23 @@ test('an athlete can edit and delete their workout log while other users cannot 
 	await page.getByRole('button', { name: 'Add set' }).click();
 	await expect(page.getByText('Set Target: 8 reps · 70 kg')).toBeVisible();
 
+	const otherTab = await page.context().newPage();
+	await page.getByLabel('Exercise name').fill('Removed elsewhere');
+	await page.getByRole('button', { name: 'Create & add' }).click();
+	await expect(page.locator('article h3')).toHaveCount(2);
+	await otherTab.goto(page.url());
+	await otherTab
+		.locator('article')
+		.nth(1)
+		.getByRole('button', { name: 'Remove', exact: true })
+		.click();
+	await otherTab.getByRole('button', { name: 'Remove exercise' }).click();
+	await expect(otherTab.locator('article h3')).toHaveCount(1);
+	await otherTab.close();
+	await page.getByRole('button', { name: 'Move Removed elsewhere up' }).click();
+	await expect(page.locator('article h3')).toHaveCount(1);
+	await expect(page.getByRole('status')).toHaveText('Prescription Exercise not found.');
+
 	await page.getByText('Edit workout details').click();
 	await page.getByLabel('Workout name').fill('Heavy push updated');
 	await page.getByLabel('Notes', { exact: true }).fill('Updated note');
@@ -40,26 +57,37 @@ test('an athlete can edit and delete their workout log while other users cannot 
 	await page.getByRole('button', { name: 'Save set' }).click();
 	await expect(page.getByText('Set Target: 10 reps · 72.5 kg')).toBeVisible();
 
-	page.once('dialog', (dialog) => dialog.accept());
+	await page.getByText('Edit', { exact: true }).click();
 	await page.getByRole('button', { name: 'Delete set' }).click();
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Delete set' }).click();
 	await expect(page.getByText('No sets logged.')).toBeVisible();
 
 	await page.getByLabel('Reps').fill('6');
 	await page.getByLabel('Weight').fill('60');
 	await page.getByRole('button', { name: 'Add set' }).click();
 	await expect(page.getByText('Set Target: 6 reps · 60 kg')).toBeVisible();
-	page.once('dialog', (dialog) => dialog.accept());
 	await page.getByRole('button', { name: 'Remove' }).click();
+	await page.getByRole('button', { name: 'Remove exercise' }).click();
 	await expect(page.getByText('Build your first movement')).toBeVisible();
 
-	await page.getByLabel('Exercise name').fill(`Populated delete ${suffix}`);
+	const secondExercise = `Populated delete ${suffix}`;
+	await page.getByLabel('Exercise name').fill('Moved up');
 	await page.getByRole('button', { name: 'Create & add' }).click();
+	await expect(page.locator('article h3')).toHaveText(['Moved up']);
+	await page.getByLabel('Exercise name').fill(secondExercise);
+	await page.getByRole('button', { name: 'Create & add' }).click();
+	await expect(page.locator('article h3')).toHaveText(['Moved up', secondExercise]);
+	await page.getByRole('button', { name: `Move ${secondExercise} up` }).click();
+	await expect(page.locator('article h3')).toHaveText([secondExercise, 'Moved up']);
+	await page.locator('article').nth(1).getByRole('button', { name: 'Remove' }).click();
+	await page.getByRole('button', { name: 'Remove exercise' }).click();
+	await expect(page.locator('article h3')).toHaveText([secondExercise]);
 	await page.getByLabel('Reps').fill('5');
 	await page.getByLabel('Weight').fill('80');
 	await page.getByRole('button', { name: 'Add set' }).click();
 	await expect(page.getByText('Set Target: 5 reps · 80 kg')).toBeVisible();
-	page.once('dialog', (dialog) => dialog.accept());
 	await page.getByRole('button', { name: 'Delete workout' }).click();
+	await page.getByRole('button', { name: 'Delete for good' }).click();
 	await expect(page).toHaveURL('/');
 	await expect(page.getByText('Heavy push updated')).not.toBeVisible();
 
@@ -80,6 +108,7 @@ test('an athlete can edit and delete their workout log while other users cannot 
 		.first()
 		.inputValue();
 
+	await page.keyboard.press('Escape');
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	await athlete.register({
 		name: 'Issue Two Athlete',

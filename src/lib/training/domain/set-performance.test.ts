@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import {
+	compareSetPerformance,
+	formatConvertedLoad,
+	formatSetPerformance,
+	personalBestKind,
+	type SetPerformance,
+	type WeightUnit
+} from './set-performance';
+
+const performed = (
+	reps: number,
+	weight: number | null,
+	weightUnit: WeightUnit = 'kg'
+): SetPerformance => ({ reps, weight, weightUnit });
+
+describe('comparing a Set Result with the Previous Performance', () => {
+	it.each([
+		['heavier load', performed(8, 102.5), performed(8, 100), 'up', 'Up 2.5 kg'],
+		['heavier load by a quarter kilo', performed(8, 100.25), performed(8, 100), 'up', 'Up 0.25 kg'],
+		['heavier load in lb', performed(5, 190, 'lb'), performed(5, 185, 'lb'), 'up', 'Up 5 lb'],
+		['one more rep', performed(9, 100), performed(8, 100), 'up', 'Up 1 rep'],
+		['more reps', performed(10, 100), performed(8, 100), 'up', 'Up 2 reps'],
+		['a tie', performed(8, 100), performed(8, 100), 'same', 'Same as last time'],
+		['fewer reps', performed(7, 100), performed(8, 100), 'down', 'Down 1 rep'],
+		['lighter load', performed(8, 95), performed(8, 100), 'down', 'Down 5 kg'],
+		['lighter but stronger', performed(12, 95), performed(8, 100), 'up', 'Est. max up 6.3 kg'],
+		['a failed set', performed(0, 100), performed(8, 100), 'down', 'No reps this time'],
+		['recovering a failed set', performed(3, 95), performed(0, 100), 'up', 'Up 3 reps'],
+		['more bodyweight reps', performed(12, null), performed(10, null), 'up', 'Up 2 reps'],
+		['added load', performed(8, 10), performed(10, null), 'up', 'Up 10 kg']
+	] as const)('reports %s', (_case, now, before, direction, label) => {
+		expect(compareSetPerformance(now, before)).toEqual({ direction, label });
+	});
+
+	it('normalizes mixed units and answers in the unit used now', () => {
+		expect(compareSetPerformance(performed(8, 85), performed(8, 185, 'lb'))).toEqual({
+			direction: 'up',
+			label: 'Up 1.1 kg'
+		});
+		expect(compareSetPerformance(performed(8, 185, 'lb'), performed(8, 80))).toEqual({
+			direction: 'up',
+			label: 'Up 8.6 lb'
+		});
+		expect(compareSetPerformance(performed(8, 83.9), performed(8, 185, 'lb'))).toEqual({
+			direction: 'same',
+			label: 'Same as last time'
+		});
+	});
+});
+
+describe('recognizing a Personal Best', () => {
+	const history = [performed(8, 100), performed(5, 110), performed(12, 80)];
+
+	it.each([
+		['the heaviest load', performed(3, 112.5), 'load'],
+		['the most reps at a load', performed(9, 100), 'reps'],
+		['the best estimated max', performed(9, 105), 'estimated_max'],
+		['nothing on a tie', performed(8, 100), null],
+		['nothing below history', performed(6, 100), null],
+		['nothing without reps', performed(0, 150), null]
+	] as const)('reports %s', (_case, now, kind) => {
+		expect(personalBestKind(now, history)).toBe(kind);
+	});
+
+	it('ignores a rep count already beaten at a heavier load', () => {
+		expect(personalBestKind(performed(7, 90), [performed(6, 90), performed(8, 100)])).toBeNull();
+	});
+
+	it('claims nothing without an earlier successful set', () => {
+		expect(personalBestKind(performed(8, 100), [])).toBeNull();
+		expect(personalBestKind(performed(8, 100), [performed(0, 100)])).toBeNull();
+	});
+
+	it('normalizes mixed units', () => {
+		expect(personalBestKind(performed(8, 85), [performed(8, 185, 'lb')])).toBe('load');
+		expect(personalBestKind(performed(8, 83.9), [performed(8, 185, 'lb')])).toBeNull();
+	});
+});
+
+describe('formatting set performance', () => {
+	it('shows load, bodyweight, and converted load', () => {
+		expect(formatSetPerformance(performed(8, 102.5))).toBe('8 × 102.5 kg');
+		expect(formatSetPerformance(performed(8, null))).toBe('8 × Bodyweight');
+		expect(formatConvertedLoad(performed(8, 185, 'lb'), 'kg')).toBe('about 83.9 kg');
+		expect(formatConvertedLoad(performed(8, 100), 'kg')).toBeNull();
+		expect(formatConvertedLoad(performed(8, null, 'lb'), 'kg')).toBeNull();
+	});
+});

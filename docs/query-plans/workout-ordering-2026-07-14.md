@@ -1,5 +1,7 @@
 # Workout Prescription ordering query plans
 
+> Historical. Migrations 0015 and 0016 replaced the tables and indexes named here. See [the current plans](training-queries-2026-12-29.md).
+
 Recorded on 2026-07-14 against the isolated PostgreSQL integration database after seeding:
 
 - 20,000 Workout Prescriptions for one Athlete;

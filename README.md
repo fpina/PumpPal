@@ -1,8 +1,8 @@
-# PumPal - Your All-in-One Fitness App
+# PumpPal - Your All-in-One Fitness App
 
 PumpPal is your all-in-one fitness app designed to help you plan, track, and crush your workouts. Whether you're lifting for strength, training for endurance, or just staying consistent, PumpPal makes it easy to stay on track and see real progress.
 
-With intelligent workout suggestions tailored to your goals, a fast and intuitive training log, and detailed performance insights, PumpPal keeps your fitness journey organized and motivating. Track every rep, monitor your gains, and stay accountable with features built for lifters, by lifters.
+With transparent suggestions for your next target, a fast and intuitive training log, and detailed performance insights, PumpPal keeps your fitness journey organized and motivating. Track every rep, monitor your gains, and stay accountable with features built for lifters, by lifters.
 
 ## Technology Stack
 
@@ -12,7 +12,7 @@ With intelligent workout suggestions tailored to your goals, a fast and intuitiv
 - **Database ORM:** Drizzle ORM
 - **Database:** PostgreSQL (via Docker)
 - **Authentication:** Better Auth (email and password)
-- **Testing:** Vitest (Unit), Playwright (E2E)
+- **Testing:** Vitest (unit, component, integration), Playwright (E2E)
 - **Linting/Formatting:** ESLint, Prettier
 
 ## Project Setup
@@ -20,7 +20,7 @@ With intelligent workout suggestions tailored to your goals, a fast and intuitiv
 1.  **Clone the repository (if applicable):**
     ```bash
     git clone <repository-url>
-    cd PumPal
+    cd PumpPal
     ```
 2.  **Install dependencies:**
     ```bash
@@ -57,11 +57,16 @@ With intelligent workout suggestions tailored to your goals, a fast and intuitiv
 - User-owned workout logging
 - Shared Catalog Exercises and private Custom Exercises
 - Sets, reps, weight, rest time, and completion tracking
-
-Performance visualization and intelligent workout suggestions remain future work.
+- Live training with a session timer, rest countdown, and a resume button on the home page
+- Previous Performance beside every set during live training
+- Progress page with volume, consistency, Personal Bests, and strength trends in kg or lb
+- Optional [Target Suggestions](docs/target-suggestions.md) that always give their reason
 
 ## Project Structure
 
+- `src/lib/training/`: Training rules (`domain/`), commands (`application/`), and PostgreSQL adapters (`infrastructure/`). See [ADR 0007](docs/adr/0007-separate-prescription-and-session-aggregates.md).
+- `src/lib/workouts/` and `src/lib/progress/`: Interface modules that hold the behavior of the workout and progress pages.
+- `src/lib/server/training/`: Connects the training modules to the database and clock.
 - `src/lib/server/db/`: Drizzle ORM setup (schema, database connection).
 - `src/routes/`: SvelteKit routes defining the application pages and API endpoints.
 - `drizzle/`: Authoritative versioned Drizzle migrations.

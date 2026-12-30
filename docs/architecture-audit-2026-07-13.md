@@ -4,6 +4,31 @@
 **Audited revision:** `a1c423f` on `main`  
 **Scope:** application routes, workout behavior, live training, authentication, persistence, migrations, tests, UI modules, build configuration, and delivery workflow.
 
+> **Closed on 2026-12-29.** Every finding is resolved; [Resolution](#resolution) says where. The rest of this document describes the audited revision and is kept as a record.
+
+## Resolution
+
+| ID  | Outcome                                                                                                                                                                                                                                      |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A0  | Workout Prescriptions and Training Sessions are separate aggregates with separate tables ([ADR 0001](adr/0001-preserve-workout-prescriptions-and-training-history.md), [ADR 0007](adr/0007-separate-prescription-and-session-aggregates.md)) |
+| A1  | One pure module decides every lifecycle rule: `src/lib/training/domain/training-session.ts` ([ADR 0005](adr/0005-centralize-training-session-transitions.md))                                                                                |
+| A2  | The Workout Builder owns prescription commands; `WorkoutService` is gone ([ADR 0006](adr/0006-centralize-workout-builder-commands.md))                                                                                                       |
+| A3  | Commands return typed outcomes. One helper per page turns them into responses, and each form action only declares its schema, command, and messages                                                                                          |
+| A4  | Hybrid catalog with private Custom Exercises ([ADR 0002](adr/0002-use-a-hybrid-exercise-catalog.md))                                                                                                                                         |
+| A5  | Indexes follow the query paths, with [measured plans](query-plans/training-queries-2026-12-29.md)                                                                                                                                            |
+| A6  | Workout Dates are calendar values, session events are instants ([ADR 0003](adr/0003-store-workout-dates-as-calendar-values.md))                                                                                                              |
+| A7  | Route views compose behavioral modules from `src/lib/workouts/` and `src/lib/progress/`, each tested in a DOM                                                                                                                                |
+| A8  | Integration tests call the same Workout Builder, Training Session, and query interfaces as the routes                                                                                                                                        |
+| A9  | A planned set is the absence of a row, so there is no default to contradict; checks cover reps, load, rest, and units                                                                                                                        |
+| A10 | Storybook and its leftovers are removed                                                                                                                                                                                                      |
+| A11 | Versioned migrations only, applied to an empty database in CI ([ADR 0004](adr/0004-use-versioned-drizzle-migrations.md))                                                                                                                     |
+| A12 | The glossary is `CONTEXT.md`; decisions are in `docs/adr/`                                                                                                                                                                                   |
+| A13 | The aggregate owns ordering and unique constraints enforce it                                                                                                                                                                                |
+| A14 | Every test run creates, migrates, and drops its own databases ([testing](testing.md))                                                                                                                                                        |
+| A15 | `live-workout.ts` is gone. `SessionClock` owns the whole timer: elapsed time, rest, visibility changes, and announcements                                                                                                                    |
+
+**Deferred: correcting a completed Set Result.** [ADR 0001](adr/0001-preserve-workout-prescriptions-and-training-history.md) keeps results immutable until a revision model exists. No Athlete journey needs one yet.
+
 ## Executive summary
 
 PumpPal has a sound small-application foundation: authentication is centralized, ownership is checked server-side, multi-write workout operations use transactions, live-session transitions use database locks, migration history is committed, and the four primary user journeys have end-to-end coverage.

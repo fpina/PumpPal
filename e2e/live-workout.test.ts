@@ -29,7 +29,7 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 		await addSetForm.getByLabel('Weight').fill(weight);
 		await addSetForm.getByLabel('Rest').fill('2');
 		await addSetForm.getByRole('button', { name: 'Add set' }).click();
-		await expect(page.locator('tbody tr')).toHaveCount(index + 1);
+		await expect(page.locator('.sets li')).toHaveCount(index + 1);
 	}
 
 	await page.getByRole('link', { name: 'Start Training Session' }).click();
@@ -39,28 +39,40 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 
 	const firstSet = page.locator('.live-set').first();
 	await firstSet.getByRole('button', { name: 'Activate Set Target' }).click();
-	await firstSet.getByLabel('Set Result reps').fill('9');
-	await firstSet.getByLabel('Set Result load').fill('102.5');
+	await firstSet.getByLabel('Reps').fill('9');
+	await firstSet.getByLabel('Load').fill('102.5');
+	// The gym's connection drops: nothing typed is lost, and trying again records the set once.
+	await page.context().setOffline(true);
+	await firstSet.getByRole('button', { name: 'Record Set Result' }).click();
+	await expect(firstSet.getByRole('alert')).toContainText('could not be reached');
+	await expect(firstSet.getByLabel('Load')).toHaveValue('102.5');
+	await page.context().setOffline(false);
 	await firstSet.getByRole('button', { name: 'Record Set Result' }).click();
 	await expect(page.getByText('1 / 2 sets complete')).toBeVisible();
 	await expect(page.getByText('Rest timer')).toBeVisible();
 
 	await page.reload();
 	await expect(page.getByText('1 / 2 sets complete')).toBeVisible();
-	await expect(firstSet.getByText('Set Target 8 reps · 100 kg')).toBeVisible();
-	await expect(firstSet.getByText('Set Result 9 reps · 102.5 kg')).toBeVisible();
+	await expect(firstSet.getByText('Target 8 × 100 kg')).toBeVisible();
+	await expect(firstSet.getByText('9 × 102.5 kg')).toBeVisible();
 	await expect(page.getByText(/Rest (timer|complete)/)).toBeVisible();
 	await expect(page.getByText('Rest complete', { exact: true })).toBeVisible({ timeout: 5_000 });
 
 	const secondSet = page.locator('.live-set').nth(1);
+	await page.getByRole('button', { name: 'Start next set' }).click();
+	await expect(secondSet.getByLabel('Reps')).toBeVisible();
+	await expect(page.getByText('Rest complete', { exact: true })).toHaveCount(0);
 	await secondSet.getByRole('button', { name: 'Skip Set Target' }).click();
-	await expect(secondSet.getByText('skipped', { exact: true })).toBeVisible();
+	await expect(secondSet.getByText('Skipped', { exact: true })).toBeVisible();
 
+	await page.goto('/');
+	await page.getByRole('link', { name: /Live strength session.*Resume/ }).click();
+	await expect(page).toHaveURL(`${detailUrl}/live`);
 	await page.goto(detailUrl);
 	await expect(page.getByRole('link', { name: 'Resume Training Session' })).toBeVisible();
 	await page.getByRole('link', { name: 'Resume Training Session' }).click();
-	page.once('dialog', (dialog) => dialog.accept());
 	await page.getByRole('button', { name: 'Finish Training Session' }).click();
+	await page.getByRole('button', { name: 'Finish now' }).click();
 	await expect(page.getByRole('heading', { name: 'Session locked.' })).toBeVisible();
 	await expect(page.getByText('1 Training Segment')).toBeVisible();
 
@@ -87,14 +99,12 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 
 	await page.getByRole('button', { name: 'Reopen Training Session' }).click();
 	await expect(page.getByRole('button', { name: 'Finish Training Session' })).toBeVisible();
-	await expect(
-		page.locator('.live-set').first().getByText('Set Result 9 reps · 102.5 kg')
-	).toBeVisible();
+	await expect(page.locator('.live-set').first().getByText('9 × 102.5 kg')).toBeVisible();
 	await expect(
 		page.locator('.live-set').first().getByRole('button', { name: 'Activate Set Target' })
 	).toHaveCount(0);
-	page.once('dialog', (dialog) => dialog.accept());
 	await page.getByRole('button', { name: 'Finish Training Session' }).click();
+	await page.getByRole('button', { name: 'Finish now' }).click();
 	await expect(page.getByText('2 Training Segments')).toBeVisible();
 	await page.goto(detailUrl);
 	await expect(page.getByText('Set Target: 8 reps · 100 kg')).toBeVisible();

@@ -13,13 +13,28 @@ test('an Athlete can create, edit, and repeat an exact Workout Date in UTC+14', 
 	});
 
 	await page.getByRole('link', { name: /New workout/i }).click();
-	await page.getByLabel('Workout Date').fill('2026-03-08');
+	await expect(page).toHaveURL('/workouts/new');
+	// Rejected on a page that came from the server, where Svelte resets fields it thinks are stale.
+	// The date the browser fills in shows that the page is interactive.
+	await page.reload();
+	await expect(page.getByLabel('Workout Date')).not.toHaveValue('');
 	await page.getByLabel('Workout name').fill('Timezone-proof session');
+	await page.getByLabel('Workout Date').fill('0206-03-08');
+	await page.getByRole('button', { name: /Save & build workout/i }).click();
+	await expect(page.getByText('Enter a year from 1900 to 2099.')).toBeVisible();
+	await expect(page.getByLabel('Workout Date')).toHaveValue('0206-03-08');
+	await expect(page.getByLabel('Workout name')).toHaveValue('Timezone-proof session');
+	await page.getByLabel('Workout Date').fill('2026-03-08');
 	await page.getByRole('button', { name: /Save & build workout/i }).click();
 	await expect(page.getByLabel('Workout Date')).toHaveValue('2026-03-08');
 	await expect(page.getByText('March 8, 2026')).toBeVisible();
 
+	await page.reload({ waitUntil: 'networkidle' });
 	await page.getByText('Edit workout details').click();
+	await page.getByLabel('Workout Date').fill('2206-11-01');
+	await page.getByRole('button', { name: 'Save workout' }).click();
+	await expect(page.getByText('Enter a year from 1900 to 2099.')).toBeVisible();
+	await expect(page.getByLabel('Workout Date')).toHaveValue('2206-11-01');
 	await page.getByLabel('Workout Date').fill('2026-11-01');
 	await page.getByRole('button', { name: 'Save workout' }).click();
 	await expect(page.getByLabel('Workout Date')).toHaveValue('2026-11-01');

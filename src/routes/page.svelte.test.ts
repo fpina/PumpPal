@@ -5,7 +5,7 @@ import Page from './+page.svelte';
 
 describe('/+page.svelte', () => {
 	test('should render h1', () => {
-		render(Page, { data: { user: null, workouts: [] } });
+		render(Page, { data: { user: null, active: [], workouts: [], total: 0, pages: 1 } });
 		assert.strictEqual(screen.getByRole('heading', { level: 1 }).textContent, 'Built bythe work.');
 	});
 });

@@ -1,10 +1,35 @@
 import { randomUUID } from 'node:crypto';
 import { databaseTest } from '../../../../tests/harness/integration';
 import { describe, expect } from 'vitest';
-import { trainingSession } from './training-session';
-import { workoutBuilder } from './workout-builder';
+import { trainingQueries, trainingSessions, workoutBuilder } from '.';
 
 describe('Workout Builder', () => {
+	databaseTest('lists the newest prescriptions and every active session', async ({ harness }) => {
+		const athlete = await harness.athlete();
+		const ids = [];
+		for (const date of ['2026-07-01', '2026-07-03', '2026-07-02']) {
+			const created = await workoutBuilder.execute(athlete.id, {
+				type: 'create_prescription',
+				name: date,
+				date
+			});
+			if (!created.ok) throw new Error(created.code);
+			ids.push(created.prescriptionId);
+		}
+		await trainingSessions.start(athlete.id, ids[0]);
+
+		const names = async (filter: { limit?: number; activeOnly?: boolean }) =>
+			(await trainingQueries.listPrescriptions(athlete.id, filter)).map(({ name }) => name);
+		expect(await names({ limit: 2 })).toEqual(['2026-07-03', '2026-07-02']);
+		// Too old for the first page, and still there to resume.
+		expect(await names({ activeOnly: true })).toEqual(['2026-07-01']);
+		expect(await trainingQueries.countPrescriptions(athlete.id)).toBe(3);
+
+		const other = await harness.athlete();
+		expect(await trainingQueries.countPrescriptions(other.id)).toBe(0);
+		expect(await trainingQueries.listPrescriptions(other.id, { activeOnly: true })).toEqual([]);
+	});
+
 	databaseTest(
 		'creates a Workout Prescription through its command interface',
 		async ({ harness }) => {
@@ -22,7 +47,7 @@ describe('Workout Builder', () => {
 				command: 'create_prescription',
 				prescriptionId: expect.any(Number)
 			});
-			expect(await workoutBuilder.listPrescriptions(athlete.id)).toMatchObject([
+			expect(await trainingQueries.listPrescriptions(athlete.id)).toMatchObject([
 				{ name: 'Strength day', date: '2026-07-14', notes: 'Controlled tempo' }
 			]);
 		}
@@ -51,7 +76,7 @@ describe('Workout Builder', () => {
 					notes: 'New notes'
 				})
 			).toEqual({ ok: true, command: 'update_prescription' });
-			expect(await workoutBuilder.listPrescriptions(athlete.id)).toMatchObject([
+			expect(await trainingQueries.listPrescriptions(athlete.id)).toMatchObject([
 				{ name: 'Updated', date: '2026-07-15', notes: 'New notes' }
 			]);
 
@@ -64,8 +89,8 @@ describe('Workout Builder', () => {
 				})
 			).toEqual({ ok: false, code: 'not_found' });
 
-			await trainingSession.start(athlete.id, created.prescriptionId);
-			await trainingSession.finish(athlete.id, created.prescriptionId);
+			await trainingSessions.start(athlete.id, created.prescriptionId);
+			await trainingSessions.finish(athlete.id, created.prescriptionId);
 			expect(
 				await workoutBuilder.execute(athlete.id, {
 					type: 'update_prescription',
@@ -127,8 +152,8 @@ describe('Workout Builder', () => {
 				exerciseId: expect.any(Number),
 				prescriptionExerciseId: expect.any(Number)
 			});
-			const athleteCatalog = await workoutBuilder.listAvailableExercises(athlete.id);
-			const otherCatalog = await workoutBuilder.listAvailableExercises(otherAthlete.id);
+			const athleteCatalog = await trainingQueries.listAvailableExercises(athlete.id);
+			const otherCatalog = await trainingQueries.listAvailableExercises(otherAthlete.id);
 			expect(athleteCatalog.map(({ name }) => name)).toContain('Private Press');
 			expect(otherCatalog.map(({ name }) => name)).not.toContain('Private Press');
 
@@ -182,9 +207,9 @@ describe('Workout Builder', () => {
 				expect(outcome.ok).toBe(true);
 			}
 
-			const prescription = await trainingSession.get(athlete.id, created.prescriptionId);
+			const prescription = await trainingQueries.get(athlete.id, created.prescriptionId);
 			expect(
-				prescription?.workoutExercises.map(({ exercise, order }) => [exercise.name, order])
+				prescription?.exercises.map(({ exercise, position }) => [exercise.name, position])
 			).toEqual([
 				['Ordered squat', 1],
 				['Ordered press', 2],
@@ -229,9 +254,9 @@ describe('Workout Builder', () => {
 				expect(outcome.ok).toBe(true);
 			}
 
-			const prescription = await trainingSession.get(athlete.id, created.prescriptionId);
+			const prescription = await trainingQueries.get(athlete.id, created.prescriptionId);
 			expect(
-				prescription?.workoutExercises[0].sets.map(({ reps, setNumber }) => [reps, setNumber])
+				prescription?.exercises[0].sets.map(({ reps, setNumber }) => [reps, setNumber])
 			).toEqual([
 				[5, 1],
 				[10, 2],
@@ -273,9 +298,9 @@ describe('Workout Builder', () => {
 				order: 2
 			});
 
-			const prescription = await trainingSession.get(athlete.id, created.prescriptionId);
+			const prescription = await trainingQueries.get(athlete.id, created.prescriptionId);
 			expect(
-				prescription?.workoutExercises.map(({ exercise, order }) => [exercise.name, order])
+				prescription?.exercises.map(({ exercise, position }) => [exercise.name, position])
 			).toEqual([
 				['Custom order squat', 1],
 				['Custom order press', 2],
@@ -339,13 +364,13 @@ describe('Workout Builder', () => {
 			);
 			expect(targetOutcomes.every(({ ok }) => ok)).toBe(true);
 
-			const prescription = await trainingSession.get(athlete.id, created.prescriptionId);
-			expect(prescription?.workoutExercises.map(({ order }) => order)).toEqual([1, 2]);
-			expect(prescription?.workoutExercises.map(({ exercise }) => exercise.name).sort()).toEqual([
+			const prescription = await trainingQueries.get(athlete.id, created.prescriptionId);
+			expect(prescription?.exercises.map(({ position }) => position)).toEqual([1, 2]);
+			expect(prescription?.exercises.map(({ exercise }) => exercise.name).sort()).toEqual([
 				'Concurrent press',
 				'Concurrent squat'
 			]);
-			const concurrentTargets = prescription?.workoutExercises.find(
+			const concurrentTargets = prescription?.exercises.find(
 				({ id }) => id === firstExercise.prescriptionExerciseId
 			)?.sets;
 			expect(concurrentTargets?.map(({ setNumber }) => setNumber)).toEqual([1, 2]);
@@ -389,9 +414,9 @@ describe('Workout Builder', () => {
 				})
 			).toEqual({ ok: true, command: 'move_prescription_exercise' });
 
-			const prescription = await trainingSession.get(athlete.id, created.prescriptionId);
+			const prescription = await trainingQueries.get(athlete.id, created.prescriptionId);
 			expect(
-				prescription?.workoutExercises.map(({ exercise, order }) => [exercise.name, order])
+				prescription?.exercises.map(({ exercise, position }) => [exercise.name, position])
 			).toEqual([
 				['Move row', 1],
 				['Move squat', 2],
@@ -465,19 +490,80 @@ describe('Workout Builder', () => {
 				})
 			).toEqual({ ok: true, command: 'remove_prescription_exercise' });
 
-			const prescription = await trainingSession.get(athlete.id, created.prescriptionId);
+			const prescription = await trainingQueries.get(athlete.id, created.prescriptionId);
 			expect(
-				prescription?.workoutExercises.map(({ exercise, order }) => [exercise.name, order])
+				prescription?.exercises.map(({ exercise, position }) => [exercise.name, position])
 			).toEqual([
 				['Gapless squat', 1],
 				['Gapless row', 2]
 			]);
 			expect(
-				prescription?.workoutExercises[0].sets.map(({ reps, setNumber }) => [reps, setNumber])
+				prescription?.exercises[0].sets.map(({ reps, setNumber }) => [reps, setNumber])
 			).toEqual([
 				[15, 1],
 				[10, 2]
 			]);
+		}
+	);
+
+	databaseTest(
+		'stores one of everything however often an addition is retried',
+		async ({ harness }) => {
+			const athlete = await harness.athlete();
+			const otherAthlete = await harness.athlete();
+			const { id: exerciseId } = await harness.catalogExercise('Builder retry');
+			const creation = {
+				type: 'create_prescription',
+				creationToken: crypto.randomUUID(),
+				name: 'Weak signal',
+				date: '2026-07-14'
+			} as const;
+			const attempts = await Promise.all(
+				[1, 2, 3].map(() => workoutBuilder.execute(athlete.id, creation))
+			);
+			const [created] = attempts;
+			if (!created.ok) throw new Error('Unexpected command outcome.');
+			expect(attempts).toEqual([created, created, created]);
+			const conflict = { ok: false, code: 'conflict', reason: 'creation_token' };
+			expect(await workoutBuilder.execute(athlete.id, { ...creation, name: 'Other name' })).toEqual(
+				conflict
+			);
+			expect(await workoutBuilder.execute(otherAthlete.id, creation)).toEqual(conflict);
+
+			const { prescriptionId } = created;
+			const [added, addedAgain] = await Promise.all(
+				[1, 2].map(() =>
+					workoutBuilder.execute(athlete.id, {
+						type: 'add_prescription_exercise',
+						prescriptionId,
+						exerciseId,
+						knownExerciseCount: 0
+					})
+				)
+			);
+			if (!added.ok) throw new Error('Unexpected command outcome.');
+			expect(addedAgain).toEqual(added);
+			const addition = {
+				type: 'add_set_target',
+				prescriptionExerciseId: added.prescriptionExerciseId,
+				knownSetCount: 0,
+				setNumber: 1,
+				reps: 8,
+				weight: 72.5
+			} as const;
+			const [first, second] = await Promise.all(
+				[1, 2].map(() => workoutBuilder.execute(athlete.id, addition))
+			);
+			expect(first).toMatchObject({ ok: true });
+			expect(second).toEqual(first);
+			expect(await workoutBuilder.execute(athlete.id, { ...addition, reps: 9 })).toEqual({
+				ok: false,
+				code: 'conflict',
+				reason: 'set_targets'
+			});
+			const stored = await trainingQueries.get(athlete.id, prescriptionId);
+			expect(stored?.exercises).toHaveLength(1);
+			expect(stored?.exercises[0].sets).toHaveLength(1);
 		}
 	);
 
@@ -509,7 +595,7 @@ describe('Workout Builder', () => {
 			reps: 8,
 			weight: 80,
 			weightUnit: 'kg',
-			restTimeSeconds: 90
+			restSeconds: 90
 		});
 		expect(addedTarget).toEqual({
 			ok: true,
@@ -529,15 +615,15 @@ describe('Workout Builder', () => {
 				reps: 10,
 				weight: 82.5,
 				weightUnit: 'kg',
-				restTimeSeconds: 120
+				restSeconds: 120
 			})
 		).toEqual({ ok: true, command: 'update_set_target' });
-		const updated = await trainingSession.get(athlete.id, created.prescriptionId);
-		expect(updated?.workoutExercises[0].sets[0]).toMatchObject({
+		const updated = await trainingQueries.get(athlete.id, created.prescriptionId);
+		expect(updated?.exercises[0].sets[0]).toMatchObject({
 			reps: 10,
 			weight: 82.5,
-			restTimeSeconds: 120,
-			status: 'planned'
+			restSeconds: 120,
+			state: 'planned'
 		});
 
 		expect(
@@ -547,7 +633,7 @@ describe('Workout Builder', () => {
 			})
 		).toEqual({ ok: true, command: 'delete_set_target' });
 		expect(
-			(await trainingSession.get(athlete.id, created.prescriptionId))?.workoutExercises[0].sets
+			(await trainingQueries.get(athlete.id, created.prescriptionId))?.exercises[0].sets
 		).toHaveLength(0);
 	});
 
@@ -601,8 +687,8 @@ describe('Workout Builder', () => {
 			if (!locked.ok || locked.command !== 'create_prescription') {
 				throw new Error('Unexpected command outcome.');
 			}
-			await trainingSession.start(athlete.id, locked.prescriptionId);
-			await trainingSession.finish(athlete.id, locked.prescriptionId);
+			await trainingSessions.start(athlete.id, locked.prescriptionId);
+			await trainingSessions.finish(athlete.id, locked.prescriptionId);
 			expect(
 				await workoutBuilder.execute(athlete.id, {
 					type: 'delete_prescription',
@@ -645,13 +731,13 @@ describe('Workout Builder', () => {
 			if (!addedTarget.ok || addedTarget.command !== 'add_set_target') {
 				throw new Error('Unexpected command outcome.');
 			}
-			await trainingSession.start(athlete.id, created.prescriptionId);
-			await trainingSession.activateSetTarget(
+			await trainingSessions.start(athlete.id, created.prescriptionId);
+			await trainingSessions.activateSetTarget(
 				athlete.id,
 				created.prescriptionId,
 				addedTarget.setTargetId
 			);
-			await trainingSession.recordSetResult(athlete.id, created.prescriptionId, {
+			await trainingSessions.recordSetResult(athlete.id, created.prescriptionId, {
 				setTargetId: addedTarget.setTargetId,
 				reps: 10,
 				weight: 105,
@@ -692,13 +778,12 @@ describe('Workout Builder', () => {
 					date: '2026-07-15'
 				})
 			).toEqual({ ok: false, code: 'conflict', reason: 'repeat_token' });
-			const repeated = await trainingSession.get(athlete.id, first.prescriptionId);
-			expect(repeated?.workoutExercises[0].sets[0]).toMatchObject({
+			const repeated = await trainingQueries.get(athlete.id, first.prescriptionId);
+			expect(repeated?.exercises[0].sets[0]).toMatchObject({
 				reps: 8,
 				weight: 100,
-				actualReps: null,
-				actualWeight: null,
-				status: 'planned'
+				result: null,
+				state: 'planned'
 			});
 		}
 	);
@@ -746,17 +831,17 @@ describe('Workout Builder', () => {
 			if (!repeated.ok || repeated.command !== 'repeat_prescription') {
 				throw new Error('Unexpected command outcome.');
 			}
-			const prescription = await trainingSession.get(athlete.id, repeated.prescriptionId);
+			const prescription = await trainingQueries.get(athlete.id, repeated.prescriptionId);
 			expect(
-				prescription?.workoutExercises.map(({ exercise, order, sets }) => ({
+				prescription?.exercises.map(({ exercise, position, sets }) => ({
 					name: exercise.name,
-					order,
+					position,
 					sets: sets.map(({ setNumber, reps }) => [setNumber, reps])
 				}))
 			).toEqual([
 				{
 					name: 'Repeat squat',
-					order: 1,
+					position: 1,
 					sets: [
 						[1, 5],
 						[2, 10]
@@ -764,7 +849,7 @@ describe('Workout Builder', () => {
 				},
 				{
 					name: 'Repeat press',
-					order: 2,
+					position: 2,
 					sets: [
 						[1, 6],
 						[2, 11]
@@ -772,7 +857,7 @@ describe('Workout Builder', () => {
 				},
 				{
 					name: 'Repeat row',
-					order: 3,
+					position: 3,
 					sets: [
 						[1, 7],
 						[2, 12]
@@ -814,13 +899,13 @@ describe('Workout Builder', () => {
 			if (!addedTarget.ok || addedTarget.command !== 'add_set_target') {
 				throw new Error('Unexpected command outcome.');
 			}
-			await trainingSession.start(athlete.id, created.prescriptionId);
-			await trainingSession.activateSetTarget(
+			await trainingSessions.start(athlete.id, created.prescriptionId);
+			await trainingSessions.activateSetTarget(
 				athlete.id,
 				created.prescriptionId,
 				addedTarget.setTargetId
 			);
-			await trainingSession.recordSetResult(athlete.id, created.prescriptionId, {
+			await trainingSessions.recordSetResult(athlete.id, created.prescriptionId, {
 				setTargetId: addedTarget.setTargetId,
 				reps: 9,
 				weight: 102.5,
@@ -855,11 +940,11 @@ describe('Workout Builder', () => {
 					prescriptionId: created.prescriptionId
 				})
 			).toEqual({ ok: false, code: 'invalid_transition' });
-			const session = await trainingSession.get(athlete.id, created.prescriptionId);
-			expect(session?.workoutExercises[0].sets[0]).toMatchObject({
+			const session = await trainingQueries.get(athlete.id, created.prescriptionId);
+			expect(session?.exercises[0].sets[0]).toMatchObject({
 				reps: 8,
-				actualReps: 9,
-				status: 'completed'
+				result: { reps: 9 },
+				state: 'completed'
 			});
 		}
 	);
@@ -895,9 +980,9 @@ describe('Workout Builder', () => {
 			if (!addedTarget.ok || addedTarget.command !== 'add_set_target') {
 				throw new Error('Unexpected command outcome.');
 			}
-			await trainingSession.start(athlete.id, created.prescriptionId);
-			await trainingSession.finish(athlete.id, created.prescriptionId);
-			await trainingSession.reopen(athlete.id, created.prescriptionId);
+			await trainingSessions.start(athlete.id, created.prescriptionId);
+			await trainingSessions.finish(athlete.id, created.prescriptionId);
+			await trainingSessions.reopen(athlete.id, created.prescriptionId);
 
 			expect(
 				await workoutBuilder.execute(athlete.id, {
@@ -917,4 +1002,41 @@ describe('Workout Builder', () => {
 			).toEqual({ ok: false, code: 'invalid_transition' });
 		}
 	);
+
+	databaseTest('clears the load and rest of a Set Target', async ({ harness }) => {
+		const athlete = await harness.athlete();
+		const catalogExercise = await harness.catalogExercise('Pull-up');
+		const created = await workoutBuilder.execute(athlete.id, {
+			type: 'create_prescription',
+			date: '2026-07-14'
+		});
+		if (!created.ok) throw new Error('Unexpected command outcome.');
+		const addedExercise = await workoutBuilder.execute(athlete.id, {
+			type: 'add_prescription_exercise',
+			prescriptionId: created.prescriptionId,
+			exerciseId: catalogExercise.id
+		});
+		if (!addedExercise.ok) throw new Error('Unexpected command outcome.');
+		const { prescriptionExerciseId } = addedExercise;
+		const addedTarget = await workoutBuilder.execute(athlete.id, {
+			type: 'add_set_target',
+			prescriptionExerciseId,
+			setNumber: 1,
+			reps: 8,
+			weight: 10,
+			restSeconds: 90
+		});
+		if (!addedTarget.ok) throw new Error('Unexpected command outcome.');
+
+		await workoutBuilder.execute(athlete.id, {
+			type: 'update_set_target',
+			prescriptionExerciseId,
+			setTargetId: addedTarget.setTargetId,
+			setNumber: 1,
+			reps: 8
+		});
+
+		const updated = await trainingQueries.get(athlete.id, created.prescriptionId);
+		expect(updated?.exercises[0].sets[0]).toMatchObject({ weight: null, restSeconds: null });
+	});
 });

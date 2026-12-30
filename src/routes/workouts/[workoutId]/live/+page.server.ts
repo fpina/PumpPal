@@ -1,6 +1,7 @@
 import { logOperationalFailure } from '$lib/server/operational-log';
-import { trainingSession } from '$lib/server/services/training-session';
-import type { TrainingSessionOutcome } from '$lib/server/services/training-session';
+import { previousPerformance, trainingQueries, trainingSessions } from '$lib/server/training';
+import type { TransitionOutcome } from '$lib/training/application/training-session-commands';
+import type { AthleteId } from '$lib/training/domain/athlete-id';
 import { positiveRouteId, requireAthleteId } from '$lib/server/workout-route';
 import {
 	liveSetSchema,
@@ -8,25 +9,60 @@ import {
 	workoutMutationSchema
 } from '$lib/types/workout.validation';
 import { error, fail } from '@sveltejs/kit';
-import type { Actions, PageServerLoad } from './$types';
+import { z } from 'zod';
+import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
-function transitionFailure(code: 'not_found' | 'invalid_transition', message: string) {
-	return fail(code === 'not_found' ? 404 : 409, { success: false, message });
+const ALREADY_RECORDED = 'This set already has a Set Result, so nothing was changed.';
+
+interface TransitionAction<S extends z.ZodObject> {
+	/** The name in the operational log. */
+	operation: string;
+	/** Its keys are the form fields that are read. */
+	schema: S;
+	command: (
+		athleteId: AthleteId,
+		workoutId: number,
+		input: z.infer<S>
+	) => Promise<TransitionOutcome<string>>;
+	/** What the Athlete reads. */
+	messages: { invalid: string; rejected: string; operational: string };
 }
 
-async function applyTransition<T extends string>(
-	operation: string,
-	command: () => Promise<TrainingSessionOutcome<T>>,
-	rejectionMessage: string,
-	operationalMessage: string
-) {
-	try {
-		const outcome = await command();
-		return outcome.ok ? { success: true } : transitionFailure(outcome.code, rejectionMessage);
-	} catch (cause) {
-		logOperationalFailure(operation, cause);
-		return fail(500, { success: false, message: operationalMessage });
-	}
+/** One form action of the live page: read the form, run one Training Session command, report. */
+function transitionAction<S extends z.ZodObject>({
+	operation,
+	schema,
+	command,
+	messages
+}: TransitionAction<S>) {
+	return async ({ request, params, locals }: RequestEvent) => {
+		const athleteId = requireAthleteId(locals);
+		const workoutId = positiveRouteId(params.workoutId);
+		const formData = await request.formData();
+		const input = schema.safeParse(
+			Object.fromEntries(Object.keys(schema.shape).map((field) => [field, formData.get(field)]))
+		);
+		// A form that names its workout must name the one it was submitted to.
+		if (
+			!workoutId ||
+			!input.success ||
+			('workoutId' in input.data && input.data.workoutId !== workoutId)
+		) {
+			return fail(400, { success: false, message: messages.invalid });
+		}
+		try {
+			const outcome = await command(athleteId, workoutId, input.data);
+			if (outcome.ok) return { success: true, message: '' };
+			const status = outcome.code === 'not_found' ? 404 : 409;
+			const message = outcome.code === 'already_recorded' ? ALREADY_RECORDED : messages.rejected;
+			// The set is named so that the page can say this next to it.
+			const setId = 'setId' in input.data ? Number(input.data.setId) : null;
+			return fail(status, { success: false, message, setId });
+		} catch (cause) {
+			logOperationalFailure(operation, cause);
+			return fail(500, { success: false, message: messages.operational });
+		}
+	};
 }
 
 export const load: PageServerLoad = async ({ params, locals }) => {
@@ -35,130 +71,95 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	if (!workoutId) throw error(404, 'Workout not found.');
 	let workout;
 	try {
-		workout = await trainingSession.get(athleteId, workoutId);
+		workout = await trainingQueries.get(athleteId, workoutId);
 	} catch (cause) {
 		logOperationalFailure('training_session.load', cause);
 		throw error(500, 'Could not load this Training Session.');
 	}
 	if (!workout) throw error(404, 'Workout not found.');
-	return { workout };
-};
+	if (workout.lifecycle !== 'active') return { workout, performance: null };
 
-export const actions: Actions = {
-	start: async ({ request, params, locals }) => {
-		const athleteId = requireAthleteId(locals);
-		const workoutId = positiveRouteId(params.workoutId);
-		const formData = await request.formData();
-		const parsed = workoutMutationSchema.safeParse({ workoutId: formData.get('workoutId') });
-		if (!parsed.success || parsed.data.workoutId !== workoutId) {
-			return fail(400, { success: false, message: 'Invalid workout.' });
-		}
-		return applyTransition(
-			'training_session.start',
-			() => trainingSession.start(athleteId, parsed.data.workoutId),
-			'This Training Session cannot be started.',
-			'Could not start this Training Session.'
-		);
-	},
-	reopen: async ({ request, params, locals }) => {
-		const athleteId = requireAthleteId(locals);
-		const workoutId = positiveRouteId(params.workoutId);
-		const formData = await request.formData();
-		const parsed = workoutMutationSchema.safeParse({ workoutId: formData.get('workoutId') });
-		if (!parsed.success || parsed.data.workoutId !== workoutId) {
-			return fail(400, { success: false, message: 'Invalid workout.' });
-		}
-		return applyTransition(
-			'training_session.reopen',
-			() => trainingSession.reopen(athleteId, parsed.data.workoutId),
-			'This Training Session cannot be reopened.',
-			'Could not reopen this Training Session.'
-		);
-	},
-	finish: async ({ request, params, locals }) => {
-		const athleteId = requireAthleteId(locals);
-		const workoutId = positiveRouteId(params.workoutId);
-		const formData = await request.formData();
-		const parsed = workoutMutationSchema.safeParse({ workoutId: formData.get('workoutId') });
-		if (!parsed.success || parsed.data.workoutId !== workoutId) {
-			return fail(400, { success: false, message: 'Invalid workout.' });
-		}
-		return applyTransition(
-			'training_session.finish',
-			() => trainingSession.finish(athleteId, parsed.data.workoutId),
-			'Only an active Training Session can be finished.',
-			'Could not finish this Training Session.'
-		);
-	},
-	activateSetTarget: async ({ request, params, locals }) => {
-		const athleteId = requireAthleteId(locals);
-		const workoutId = positiveRouteId(params.workoutId);
-		const formData = await request.formData();
-		const parsed = setMutationSchema.safeParse({ setId: formData.get('setId') });
-		if (!parsed.success || !workoutId) {
-			return fail(400, { success: false, message: 'Invalid set.' });
-		}
-		return applyTransition(
-			'training_session.activate_set_target',
-			() => trainingSession.activateSetTarget(athleteId, workoutId, parsed.data.setId),
-			'That Set Target is not available.',
-			'Could not activate that Set Target.'
-		);
-	},
-	recordSetResult: async ({ request, params, locals }) => {
-		const athleteId = requireAthleteId(locals);
-		const workoutId = positiveRouteId(params.workoutId);
-		const formData = await request.formData();
-		const parsed = liveSetSchema.safeParse({
-			setId: formData.get('setId'),
-			reps: formData.get('reps'),
-			weight: formData.get('weight'),
-			weightUnit: formData.get('weightUnit')
-		});
-		if (!parsed.success || !workoutId) {
-			return fail(400, {
-				success: false,
-				message: 'Check the actual reps and load.',
-				errors: parsed.success ? {} : parsed.error.flatten().fieldErrors
-			});
-		}
-		return applyTransition(
-			'training_session.record_set_result',
-			() =>
-				trainingSession.recordSetResult(athleteId, workoutId, {
-					setTargetId: parsed.data.setId,
-					reps: parsed.data.reps,
-					weight: parsed.data.weight,
-					weightUnit: parsed.data.weightUnit
-				}),
-			'Activate this Set Target before recording its Set Result.',
-			'Could not record that Set Result.'
-		);
-	},
-	skipSetTarget: async ({ request, params, locals }) => {
-		const athleteId = requireAthleteId(locals);
-		const workoutId = positiveRouteId(params.workoutId);
-		const formData = await request.formData();
-		const parsed = setMutationSchema.safeParse({ setId: formData.get('setId') });
-		if (!parsed.success || !workoutId) {
-			return fail(400, { success: false, message: 'Invalid set.' });
-		}
-		return applyTransition(
-			'training_session.skip_set_target',
-			() => trainingSession.skipSetTarget(athleteId, workoutId, parsed.data.setId),
-			'That Set Target cannot be skipped.',
-			'Could not skip that Set Target.'
-		);
-	},
-	dismissRest: async ({ params, locals }) => {
-		const athleteId = requireAthleteId(locals);
-		const workoutId = positiveRouteId(params.workoutId);
-		if (!workoutId) return fail(400, { success: false, message: 'Invalid workout.' });
-		return applyTransition(
-			'training_session.dismiss_rest',
-			() => trainingSession.dismissRest(athleteId, workoutId),
-			'The rest timer cannot be dismissed.',
-			'Could not dismiss the rest timer.'
-		);
+	try {
+		return { workout, performance: await previousPerformance.forSession(athleteId, workout) };
+	} catch (cause) {
+		// History is a training aid: losing it must not stop the Athlete from recording sets.
+		logOperationalFailure('previous_performance.load', cause);
+		return { workout, performance: null };
 	}
 };
+
+export const actions = {
+	start: transitionAction({
+		operation: 'training_session.start',
+		schema: workoutMutationSchema,
+		command: trainingSessions.start,
+		messages: {
+			invalid: 'Invalid workout.',
+			rejected: 'This Training Session cannot be started.',
+			operational: 'Could not start this Training Session.'
+		}
+	}),
+	reopen: transitionAction({
+		operation: 'training_session.reopen',
+		schema: workoutMutationSchema,
+		command: trainingSessions.reopen,
+		messages: {
+			invalid: 'Invalid workout.',
+			rejected: 'This Training Session cannot be reopened.',
+			operational: 'Could not reopen this Training Session.'
+		}
+	}),
+	finish: transitionAction({
+		operation: 'training_session.finish',
+		schema: workoutMutationSchema,
+		command: trainingSessions.finish,
+		messages: {
+			invalid: 'Invalid workout.',
+			rejected: 'Only an active Training Session can be finished.',
+			operational: 'Could not finish this Training Session.'
+		}
+	}),
+	activateSetTarget: transitionAction({
+		operation: 'training_session.activate_set_target',
+		schema: setMutationSchema,
+		command: (athleteId, workoutId, { setId }) =>
+			trainingSessions.activateSetTarget(athleteId, workoutId, setId),
+		messages: {
+			invalid: 'Invalid set.',
+			rejected: 'That Set Target is not available.',
+			operational: 'Could not activate that Set Target.'
+		}
+	}),
+	recordSetResult: transitionAction({
+		operation: 'training_session.record_set_result',
+		schema: liveSetSchema,
+		command: (athleteId, workoutId, { setId, ...result }) =>
+			trainingSessions.recordSetResult(athleteId, workoutId, { setTargetId: setId, ...result }),
+		messages: {
+			invalid: 'Check the actual reps and load.',
+			rejected: 'This Set Target is not active, so its Set Result was not saved.',
+			operational: 'Could not record that Set Result.'
+		}
+	}),
+	skipSetTarget: transitionAction({
+		operation: 'training_session.skip_set_target',
+		schema: setMutationSchema,
+		command: (athleteId, workoutId, { setId }) =>
+			trainingSessions.skipSetTarget(athleteId, workoutId, setId),
+		messages: {
+			invalid: 'Invalid set.',
+			rejected: 'That Set Target cannot be skipped.',
+			operational: 'Could not skip that Set Target.'
+		}
+	}),
+	dismissRest: transitionAction({
+		operation: 'training_session.dismiss_rest',
+		schema: z.object({}),
+		command: trainingSessions.dismissRest,
+		messages: {
+			invalid: 'Invalid workout.',
+			rejected: 'The rest timer cannot be dismissed.',
+			operational: 'Could not dismiss the rest timer.'
+		}
+	})
+} satisfies Actions;

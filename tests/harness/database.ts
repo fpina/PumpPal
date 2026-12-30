@@ -55,11 +55,15 @@ async function removeTestDatabase(admin: PostgresClient, name: string) {
 	await admin`DROP DATABASE IF EXISTS ${admin(name)}`;
 }
 
-export async function provisionTestDatabase(databaseUrl: string) {
+export async function createEmptyTestDatabase(databaseUrl: string) {
 	await withTestDatabaseAdmin(databaseUrl, async (admin, name) => {
 		await removeTestDatabase(admin, name);
 		await admin`CREATE DATABASE ${admin(name)}`;
 	});
+}
+
+export async function provisionTestDatabase(databaseUrl: string) {
+	await createEmptyTestDatabase(databaseUrl);
 
 	const client = postgres(databaseUrl, { max: 1 });
 	try {
@@ -74,7 +78,7 @@ export async function resetTestDatabase(databaseUrl: string) {
 	const client = postgres(databaseUrl, { max: 1 });
 	try {
 		await client.unsafe(
-			'TRUNCATE TABLE "verification", "account", "session", "training_segment", "set", "workout_exercise", "workout", "exercise", "user" RESTART IDENTITY CASCADE'
+			'TRUNCATE TABLE "verification", "account", "session", "set_result", "set_progress", "training_segment", "training_session", "set_target", "prescription_exercise", "workout_prescription", "exercise", "user" RESTART IDENTITY CASCADE'
 		);
 	} finally {
 		await client.end();

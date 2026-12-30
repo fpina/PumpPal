@@ -4,6 +4,8 @@
 	let { form } = $props();
 </script>
 
+<svelte:head><title>Create account · PumpPal</title></svelte:head>
+
 <section class="surface mx-auto grid max-w-5xl overflow-hidden lg:grid-cols-[0.95fr_1.05fr]">
 	<div class="flex items-center p-6 sm:p-10 lg:p-12">
 		<div class="w-full">
