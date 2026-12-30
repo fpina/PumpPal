@@ -1,0 +1,74 @@
+import type { AthleteId } from '$lib/training/domain/athlete-id';
+import { describe, expect } from 'vitest';
+import { databaseTest } from '../../../../tests/harness/integration';
+import { train } from '../../../../tests/harness/training';
+import { trainingQueries, trainingSessions, workoutBuilder } from '.';
+
+async function finished(
+	athleteId: AthleteId,
+	{ name, date, exerciseIds }: { name?: string; date: string; exerciseIds: number[] }
+) {
+	const id = await train(
+		athleteId,
+		date,
+		exerciseIds.map((exerciseId) => ({ exerciseId, results: [[8, 100]] }))
+	);
+	await workoutBuilder.execute(athleteId, {
+		type: 'update_prescription',
+		prescriptionId: id,
+		name,
+		date
+	});
+	await trainingSessions.finish(athleteId, id);
+	return id;
+}
+
+describe('repeatable workouts', () => {
+	databaseTest('are the finished ones of the Athlete, trained last first', async ({ harness }) => {
+		const [athlete, other] = [await harness.athlete(), await harness.athlete()];
+		const squat = (await harness.catalogExercise('Squat')).id;
+		const bench = (await harness.catalogExercise('Bench')).id;
+
+		// Trained first, although its Workout Date is later.
+		const legs = await finished(athlete.id, {
+			name: 'Legs',
+			date: '2026-07-09',
+			exerciseIds: [squat]
+		});
+		const push = await finished(athlete.id, {
+			name: 'Push',
+			date: '2026-07-08',
+			exerciseIds: [squat, bench]
+		});
+		await finished(other.id, { name: 'Theirs', date: '2026-07-08', exerciseIds: [squat] });
+		await finished(athlete.id, { name: 'Nothing in it', date: '2026-07-08', exerciseIds: [] });
+		await train(athlete.id, '2026-07-08', [{ exerciseId: bench, results: [[5, 60]] }]);
+		await workoutBuilder.execute(athlete.id, {
+			type: 'create_prescription',
+			name: 'Only planned',
+			date: '2026-07-08'
+		});
+
+		expect(await trainingQueries.listRepeatable(athlete.id, 3)).toEqual([
+			{ id: push, name: 'Push', date: '2026-07-08', exercises: ['Squat', 'Bench'] },
+			{ id: legs, name: 'Legs', date: '2026-07-09', exercises: ['Squat'] }
+		]);
+		expect(await trainingQueries.listRepeatable(athlete.id, 1)).toMatchObject([{ id: push }]);
+	});
+
+	databaseTest('appear once, as they were trained last', async ({ harness }) => {
+		const athlete = await harness.athlete();
+		const squat = (await harness.catalogExercise('Squat')).id;
+		const bench = (await harness.catalogExercise('Bench')).id;
+		const date = '2026-07-08';
+
+		await finished(athlete.id, { name: 'Push', date, exerciseIds: [bench] });
+		await finished(athlete.id, { date, exerciseIds: [squat] });
+		const push = await finished(athlete.id, { name: ' push ', date, exerciseIds: [bench, squat] });
+		const unnamedBench = await finished(athlete.id, { date, exerciseIds: [bench] });
+		const unnamedSquat = await finished(athlete.id, { date, exerciseIds: [squat] });
+
+		const repeatable = await trainingQueries.listRepeatable(athlete.id, 10);
+		expect(repeatable.map(({ id }) => id)).toEqual([unnamedSquat, unnamedBench, push]);
+	});
+});

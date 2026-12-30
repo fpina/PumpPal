@@ -99,3 +99,53 @@ test('an athlete can repeat populated and empty workouts without duplicating sub
 	await page.goto(sourceUrl);
 	await expect(page.getByText('Workout not found.')).toBeVisible();
 });
+
+test('an athlete trains the last workout again with one tap', async ({ page, athlete }) => {
+	test.setTimeout(60_000);
+	const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+	await athlete.register({ name: 'Train Again Athlete', emailPrefix: `again-${suffix}` });
+	const trainAgain = page.getByRole('button', { name: 'Train again: Push day' });
+
+	await page.getByRole('link', { name: /New workout/i }).click();
+	await page.getByLabel('Workout name').fill('Push day');
+	await page.getByRole('button', { name: /Save & build workout/i }).click();
+	await page.getByLabel('Exercise name').fill(`Bench ${suffix}`);
+	await page.getByRole('button', { name: 'Create & add' }).click();
+	await page.getByLabel('Reps').fill('8');
+	await page.getByLabel('Weight').fill('60');
+	await page.getByRole('button', { name: 'Add set' }).click();
+	await expect(page.locator('.sets li')).toHaveCount(1);
+	await page.getByRole('link', { name: 'Start Training Session' }).click();
+	await page.getByRole('button', { name: 'Start Training Session' }).click();
+	await page.getByRole('button', { name: 'Done · 8 × 60 kg' }).click();
+	await expect(page.getByText('1 / 1 sets complete')).toBeVisible();
+
+	await page.goto('/');
+	await expect(page.getByRole('link', { name: /Push day.*Resume/ })).toBeVisible();
+	await expect(trainAgain).toHaveCount(0);
+	await page.getByRole('link', { name: /Push day.*Resume/ }).click();
+	await page.getByRole('button', { name: 'Finish Training Session' }).click();
+	await page.getByRole('button', { name: 'Finish now' }).click();
+	await expect(page.getByText('Session locked.')).toBeVisible();
+
+	// The server repeats and starts the workout, but its answer never arrives.
+	await page.goto('/');
+	await page.route(
+		(url) => url.search === '?/trainAgain',
+		async (route) => {
+			await route.fetch({ maxRedirects: 0 });
+			await route.abort('connectionreset');
+		},
+		{ times: 1 }
+	);
+	await trainAgain.click();
+	await expect(page.getByRole('alert')).toContainText('could not be reached');
+	await trainAgain.click();
+	await expect(page).toHaveURL(/\/workouts\/\d+\/live$/);
+	await expect(page.getByText('0 / 1 sets complete')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Done · 8 × 60 kg' })).toBeVisible();
+
+	// Trying again did not make a third workout.
+	await page.goto('/');
+	await expect(page.getByText('2 workouts', { exact: true })).toBeVisible();
+});

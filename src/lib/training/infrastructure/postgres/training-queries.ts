@@ -1,8 +1,15 @@
-import { exercise, trainingSession, workoutPrescription } from '$lib/server/db/schema';
-import { and, asc, count, desc, eq, isNull, or, sql } from 'drizzle-orm';
+import {
+	exercise,
+	prescriptionExercise,
+	setTarget,
+	trainingSession,
+	workoutPrescription
+} from '$lib/server/db/schema';
+import { and, asc, count, desc, eq, exists, isNull, or, sql } from 'drizzle-orm';
 import type {
 	CatalogEntry,
 	PrescriptionSummary,
+	RepeatableWorkout,
 	TrainingView
 } from '../../application/read-models';
 import type { AthleteId } from '../../domain/athlete-id';
@@ -47,6 +54,62 @@ export function trainingQueries(database: Database) {
 				)
 				.orderBy(desc(workoutPrescription.date), desc(workoutPrescription.id));
 			return limit === undefined ? query : query.limit(limit);
+		},
+
+		/**
+		 * The workouts trained last, newest first, each only once however often it was repeated. An
+		 * Athlete knows a workout by its name, or by its exercises when it has none.
+		 */
+		async listRepeatable(athleteId: AthleteId, limit: number): Promise<RepeatableWorkout[]> {
+			const exercises = sql<string[]>`array(
+				select ${exercise.name} from ${prescriptionExercise}
+				inner join ${exercise} on ${exercise.id} = ${prescriptionExercise.exerciseId}
+				where ${prescriptionExercise.prescriptionId} = ${workoutPrescription.id}
+				order by ${prescriptionExercise.position}
+			)`;
+			const identity = sql`coalesce(
+				nullif(lower(btrim(${workoutPrescription.name})), ''),
+				${exercises}::text
+			)`;
+			const latest = database
+				.selectDistinctOn([identity], {
+					id: workoutPrescription.id,
+					name: workoutPrescription.name,
+					date: workoutPrescription.date,
+					exercises: exercises.as('exercises'),
+					startedAt: trainingSession.startedAt
+				})
+				.from(workoutPrescription)
+				.innerJoin(trainingSession, eq(trainingSession.prescriptionId, workoutPrescription.id))
+				.where(
+					and(
+						eq(workoutPrescription.athleteId, athleteId),
+						eq(trainingSession.lifecycle, 'finished'),
+						// Without a Set Target there is nothing to do again.
+						exists(
+							database
+								.select({ id: setTarget.id })
+								.from(setTarget)
+								.innerJoin(
+									prescriptionExercise,
+									eq(prescriptionExercise.id, setTarget.prescriptionExerciseId)
+								)
+								.where(eq(prescriptionExercise.prescriptionId, workoutPrescription.id))
+						)
+					)
+				)
+				.orderBy(identity, desc(trainingSession.startedAt), desc(workoutPrescription.id))
+				.as('latest');
+			return database
+				.select({
+					id: latest.id,
+					name: latest.name,
+					date: latest.date,
+					exercises: latest.exercises
+				})
+				.from(latest)
+				.orderBy(desc(latest.startedAt), desc(latest.id))
+				.limit(limit);
 		},
 
 		async countPrescriptions(athleteId: AthleteId): Promise<number> {

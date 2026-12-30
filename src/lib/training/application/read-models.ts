@@ -17,6 +17,15 @@ export interface PrescriptionSummary {
 	lifecycle: SessionLifecycle;
 }
 
+/** A workout the Athlete has done and can do again. */
+export interface RepeatableWorkout {
+	id: number;
+	name: string | null;
+	date: string;
+	/** The names of its exercises, in order. */
+	exercises: string[];
+}
+
 export interface CatalogEntry {
 	id: number;
 	name: string;

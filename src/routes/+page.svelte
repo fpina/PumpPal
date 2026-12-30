@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { formatWorkoutDate } from '$lib/workout-date';
+	import TrainAgain from '$lib/workouts/TrainAgain.svelte';
 
 	let { data } = $props();
 
@@ -12,6 +13,7 @@
 <div class="space-y-10">
 	{#if data.active.length > 0}
 		<section aria-label="Training in progress" class="grid gap-3">
+			<h1 class="sr-only">Your training</h1>
 			{#each data.active as workout (workout.id)}
 				<a
 					href={resolve('/workouts/[workoutId]/live', { workoutId: String(workout.id) })}
@@ -25,36 +27,37 @@
 				</a>
 			{/each}
 		</section>
+	{:else if data.repeatable.length > 0}
+		<TrainAgain workouts={data.repeatable} />
+	{:else}
+		<section class="sport-stripe surface relative px-6 py-8 sm:px-10 sm:py-11">
+			<div class="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
+				<div class="max-w-2xl">
+					<p class="eyebrow">Performance log</p>
+					<h1 class="display-title mt-5">
+						Built by<br /><span class="text-[#c8ff3d]">the work.</span>
+					</h1>
+					<p class="mt-5 max-w-lg text-base leading-7 text-[#9bada4]">
+						Every rep counts. Track your sessions, build momentum, and make your progress impossible
+						to ignore.
+					</p>
+				</div>
+				<div class="flex flex-wrap items-end gap-7">
+					<a href={resolve('/workouts/new')} class="button-primary">
+						<svg
+							viewBox="0 0 24 24"
+							class="size-4"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2.5"
+							aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg
+						>
+						Log workout
+					</a>
+				</div>
+			</div>
+		</section>
 	{/if}
-
-	<section class="sport-stripe surface relative px-6 py-8 sm:px-10 sm:py-11">
-		<div class="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
-			<div class="max-w-2xl">
-				<p class="eyebrow">Performance log</p>
-				<h1 class="display-title mt-5">
-					Built by<br /><span class="text-[#c8ff3d]">the work.</span>
-				</h1>
-				<p class="mt-5 max-w-lg text-base leading-7 text-[#9bada4]">
-					Every rep counts. Track your sessions, build momentum, and make your progress impossible
-					to ignore.
-				</p>
-			</div>
-			<div class="flex flex-wrap items-end gap-7">
-				<div class="metric"><strong>{data.total}</strong><span>Workouts</span></div>
-				<a href={resolve('/workouts/new')} class="button-primary">
-					<svg
-						viewBox="0 0 24 24"
-						class="size-4"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2.5"
-						aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg
-					>
-					Log workout
-				</a>
-			</div>
-		</div>
-	</section>
 
 	<section>
 		<div class="mb-5 flex items-end justify-between gap-4">
@@ -64,9 +67,10 @@
 					Recent sessions
 				</h2>
 			</div>
-			<p class="hidden text-xs font-bold uppercase tracking-[0.16em] text-[#60736a] sm:block">
-				Consistency over everything
-			</p>
+			{#if data.total > 0}<p class="m-0 text-sm font-bold text-[#82958c]">
+					{data.total}
+					{data.total === 1 ? 'workout' : 'workouts'}
+				</p>{/if}
 		</div>
 
 		{#if data.workouts.length > 0}
