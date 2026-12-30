@@ -38,12 +38,14 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 		await page.goto(workoutUrl);
 	});
 
+	const exercises = page.locator('article h3');
 	const sets = page.locator('.sets li');
 	const addSet = page.getByRole('button', { name: 'Add set' });
 	await test.step('adding a set again after a lost answer adds it once', async () => {
 		await page.waitForLoadState('networkidle');
 		await page.getByLabel('Exercise name').fill(`Basement squat ${suffix}`);
 		await page.getByRole('button', { name: 'Create & add' }).click();
+		await expect(exercises).toHaveCount(1);
 		await page.getByLabel('Reps').fill('8');
 		await page.getByLabel('Weight').fill('100');
 		await loseNextAnswer(page, 'addSet');
@@ -63,6 +65,17 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 		await expect(sets).toHaveCount(3);
 		await expect(page.getByRole('alert')).toContainText('The sets have changed');
 		await expect(sets.nth(2)).toContainText('5 reps');
+	});
+
+	await test.step('adding from the catalog again after a lost answer adds it once', async () => {
+		await page.getByLabel('Choose exercise').selectOption({ index: 1 });
+		await page.getByLabel('Notes — optional').fill('Finisher');
+		await loseNextAnswer(page, 'addExercise');
+		await page.getByRole('button', { name: 'Add from Catalog' }).click();
+		await expect(page.getByText('could not be reached')).toBeVisible();
+		await page.getByRole('button', { name: 'Add from Catalog' }).click();
+		await expect(page.getByRole('status')).toHaveText('Exercise added.');
+		await expect(exercises).toHaveCount(2);
 	});
 
 	await page.getByRole('link', { name: 'Start Training Session' }).click();

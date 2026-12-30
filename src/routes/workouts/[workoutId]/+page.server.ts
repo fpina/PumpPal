@@ -124,6 +124,7 @@ export const actions = {
 			invalid: 'Choose a valid exercise.',
 			notFound: 'Exercise not found.',
 			invalidTransition: FINISHED,
+			conflict: 'The exercises have changed. Add this one if it is still missing.',
 			operational: 'Could not add that exercise. Please try again.',
 			done: 'Exercise added.'
 		}

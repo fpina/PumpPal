@@ -52,6 +52,7 @@ const reps = z.coerce
 
 export const addExerciseSchema = z.object({
 	exerciseId: z.coerce.number().int().positive('Choose an exercise.'),
+	knownExerciseCount: z.coerce.number().int().min(0),
 	order: position,
 	notes: z.string().trim().max(1000, 'Notes must be 1,000 characters or fewer.').optional()
 });

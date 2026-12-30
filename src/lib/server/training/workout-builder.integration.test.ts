@@ -507,7 +507,7 @@ describe('Workout Builder', () => {
 	);
 
 	databaseTest(
-		'creates one Workout Prescription and one Set Target however often it is retried',
+		'stores one of everything however often an addition is retried',
 		async ({ harness }) => {
 			const athlete = await harness.athlete();
 			const otherAthlete = await harness.athlete();
@@ -531,12 +531,18 @@ describe('Workout Builder', () => {
 			expect(await workoutBuilder.execute(otherAthlete.id, creation)).toEqual(conflict);
 
 			const { prescriptionId } = created;
-			const added = await workoutBuilder.execute(athlete.id, {
-				type: 'add_prescription_exercise',
-				prescriptionId,
-				exerciseId
-			});
+			const [added, addedAgain] = await Promise.all(
+				[1, 2].map(() =>
+					workoutBuilder.execute(athlete.id, {
+						type: 'add_prescription_exercise',
+						prescriptionId,
+						exerciseId,
+						knownExerciseCount: 0
+					})
+				)
+			);
 			if (!added.ok) throw new Error('Unexpected command outcome.');
+			expect(addedAgain).toEqual(added);
 			const addition = {
 				type: 'add_set_target',
 				prescriptionExerciseId: added.prescriptionExerciseId,
@@ -556,6 +562,7 @@ describe('Workout Builder', () => {
 				reason: 'set_targets'
 			});
 			const stored = await trainingQueries.get(athlete.id, prescriptionId);
+			expect(stored?.exercises).toHaveLength(1);
 			expect(stored?.exercises[0].sets).toHaveLength(1);
 		}
 	);

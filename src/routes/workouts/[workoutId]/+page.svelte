@@ -104,7 +104,10 @@
 		<section>
 			<p class="eyebrow">Add movement</p>
 			<h2 class="mb-5 mt-2 text-2xl font-black tracking-tight text-white">Grow the session</h2>
-			<AddExercise catalog={data.availableExercises} />
+			<AddExercise
+				catalog={data.availableExercises}
+				knownExerciseCount={workout.exercises.length}
+			/>
 		</section>
 	{/if}
 </div>

@@ -4,9 +4,11 @@
 
 	interface Props {
 		catalog: CatalogEntry[];
+		/** How many exercises the workout has on this page. */
+		knownExerciseCount: number;
 	}
 
-	let { catalog }: Props = $props();
+	let { catalog, knownExerciseCount }: Props = $props();
 </script>
 
 {#snippet rejected(rejection: Rejection | null)}
@@ -19,7 +21,12 @@
 {/snippet}
 
 <div class="grid gap-5 lg:grid-cols-2">
-	<ActionForm action="?/addExercise" reset class="surface p-5 sm:p-7">
+	<ActionForm
+		action="?/addExercise"
+		fields={{ knownExerciseCount }}
+		reset
+		class="surface p-5 sm:p-7"
+	>
 		{#snippet children({ rejection })}
 			<h3 class="m-0 text-lg font-black">Exercise Catalog</h3>
 			<p class="mt-0.5 text-xs text-[#8da097]">Reuse a movement you already know.</p>

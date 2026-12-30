@@ -43,6 +43,8 @@ interface Commands {
 	add_prescription_exercise: {
 		prescriptionId: number;
 		exerciseId: number;
+		/** How many exercises the Athlete saw, which makes a retry safe. */
+		knownExerciseCount?: number;
 		order?: number | null;
 		notes?: string | null;
 	};
@@ -89,7 +91,12 @@ export type WorkoutBuilderRejection =
 	| {
 			ok: false;
 			code: 'conflict';
-			reason: 'custom_exercise_name' | 'creation_token' | 'repeat_token' | 'set_targets';
+			reason:
+				| 'custom_exercise_name'
+				| 'creation_token'
+				| 'repeat_token'
+				| 'exercises'
+				| 'set_targets';
 	  };
 
 export type WorkoutBuilderOutcome<T extends CommandType = CommandType> =
@@ -200,11 +207,17 @@ const handlers: Handlers = {
 	},
 
 	async add_prescription_exercise(stores, athleteId, command) {
-		const { prescriptionId, exerciseId, notes, order } = command;
+		const { prescriptionId, exerciseId, notes, order, knownExerciseCount } = command;
 		const exercise = await stores.catalog.find(exerciseId);
 		if (!exercise || !isVisibleTo(athleteId, exercise)) return NOT_FOUND;
 		const edited = await edit(stores, athleteId, { prescriptionId }, (prescription, facts) =>
-			addExercise(prescription, facts, { exerciseId, notes: notes || null }, order)
+			addExercise(
+				prescription,
+				facts,
+				{ exerciseId, notes: notes || null },
+				order,
+				knownExerciseCount
+			)
 		);
 		if (!edited.ok) return edited;
 		return {

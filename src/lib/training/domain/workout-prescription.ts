@@ -37,8 +37,8 @@ export type PrescriptionRejection = 'not_found' | 'invalid_transition';
 export type PrescriptionDecision<T = object> =
 	| ({ ok: true; prescription: WorkoutPrescription } & T)
 	| { ok: false; code: PrescriptionRejection }
-	/** The Set Targets are not the ones the command was meant for. */
-	| { ok: false; code: 'conflict'; reason: 'set_targets' };
+	/** The exercises or Set Targets are not the ones the command was meant for. */
+	| { ok: false; code: 'conflict'; reason: 'exercises' | 'set_targets' };
 
 const rejected = (code: PrescriptionRejection) => ({ ok: false, code }) as const;
 
@@ -72,6 +72,22 @@ function insertAt<T>(items: readonly T[], item: T, position: number | null | und
 	return { items: [...items.slice(0, index), item, ...items.slice(index)], index };
 }
 
+/**
+ * Where an earlier attempt already inserted an item, for a list that no longer has the length the
+ * Athlete saw. Null when anything else changed: only one more item, equal to the requested one and
+ * in its place, means that the response was lost and this is a retry.
+ */
+function findInserted<T>(
+	items: readonly T[],
+	position: number | null | undefined,
+	knownCount: number,
+	isRequested: (item: T) => boolean
+) {
+	if (items.length !== knownCount + 1) return null;
+	const index = clamp(position ?? items.length, items.length) - 1;
+	return isRequested(items[index]) ? index : null;
+}
+
 function moveTo<T>(items: readonly T[], from: number, position: number) {
 	const others = items.filter((_, index) => index !== from);
 	return insertAt(others, items[from], clamp(position, items.length)).items;
@@ -99,15 +115,29 @@ export function updateDetails(
 	return { ok: true, prescription: { ...prescription, ...details } };
 }
 
+/** `knownExerciseCount` is how many exercises the Athlete saw. It lets a retry change nothing. */
 export function addExercise(
 	prescription: WorkoutPrescription,
 	facts: TrainingFacts,
 	entry: { exerciseId: number; notes: string | null },
-	position?: number | null
+	position?: number | null,
+	knownExerciseCount?: number
 ): PrescriptionDecision<{ exerciseIndex: number }> {
 	if (!canEditPrescription(facts)) return rejected('invalid_transition');
+	const { exercises } = prescription;
+	if (knownExerciseCount !== undefined && exercises.length !== knownExerciseCount) {
+		const exerciseIndex = findInserted(
+			exercises,
+			position,
+			knownExerciseCount,
+			({ exerciseId, notes }) => exerciseId === entry.exerciseId && notes === entry.notes
+		);
+		return exerciseIndex === null
+			? { ok: false, code: 'conflict', reason: 'exercises' }
+			: { ok: true, prescription, exerciseIndex };
+	}
 	const { items, index } = insertAt<PrescriptionExercise>(
-		prescription.exercises,
+		exercises,
 		{ ...entry, id: null, targets: [] },
 		position
 	);
@@ -159,10 +189,7 @@ export const isSameTarget = (one: SetTargetValues, other: SetTargetValues) =>
 	one.weightUnit === other.weightUnit &&
 	one.restSeconds === other.restSeconds;
 
-/**
- * `knownSetCount` is how many Set Targets the Athlete saw. When there is exactly one more and it is
- * the requested one, the response was lost and this is a retry, which changes nothing.
- */
+/** `knownSetCount` is how many Set Targets the Athlete saw. It lets a retry change nothing. */
 export function addSetTarget(
 	prescription: WorkoutPrescription,
 	facts: TrainingFacts,
@@ -176,10 +203,12 @@ export function addSetTarget(
 	if (exerciseIndex < 0) return rejected('not_found');
 	const { targets } = prescription.exercises[exerciseIndex];
 	if (knownSetCount !== undefined && targets.length !== knownSetCount) {
-		const targetIndex = clamp(setNumber ?? targets.length, targets.length) - 1;
-		return targets.length === knownSetCount + 1 && isSameTarget(targets[targetIndex], target)
-			? { ok: true, prescription, exerciseIndex, targetIndex }
-			: { ok: false, code: 'conflict', reason: 'set_targets' };
+		const targetIndex = findInserted(targets, setNumber, knownSetCount, (existing) =>
+			isSameTarget(existing, target)
+		);
+		return targetIndex === null
+			? { ok: false, code: 'conflict', reason: 'set_targets' }
+			: { ok: true, prescription, exerciseIndex, targetIndex };
 	}
 	const { items, index } = insertAt<SetTarget>(targets, { ...target, id: null }, setNumber);
 	return {

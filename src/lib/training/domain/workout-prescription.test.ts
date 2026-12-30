@@ -111,6 +111,32 @@ describe('adding a Set Target again after a lost response', () => {
 	});
 });
 
+describe('adding an exercise again after a lost response', () => {
+	const add = (value: WorkoutPrescription, knownExerciseCount: number, change = {}) =>
+		addExercise(
+			value,
+			untouched,
+			{ exerciseId: 1, notes: null, ...change },
+			null,
+			knownExerciseCount
+		);
+	const conflict = { ok: false, code: 'conflict', reason: 'exercises' };
+	const added = accept(add(prescription, 3));
+
+	it('changes nothing, while the same exercise can still be added on purpose', () => {
+		expect(exerciseIds(added)).toEqual([10, 11, 12, null]);
+		expect(add(added, 3)).toEqual({ ok: true, prescription: added, exerciseIndex: 3 });
+		expect(accept(add(added, 4)).exercises).toHaveLength(5);
+	});
+
+	it('refuses to guess when the exercises are not the ones the Athlete saw', () => {
+		expect(add(added, 3, { exerciseId: 2 })).toEqual(conflict);
+		expect(add(added, 3, { notes: 'Slow' })).toEqual(conflict);
+		expect(add(added, 2)).toEqual(conflict);
+		expect(add(prescription, 4)).toEqual(conflict);
+	});
+});
+
 describe('history', () => {
 	it('keeps a performed Set Target while the rest stays editable', () => {
 		expect(updateSetTarget(prescription, performedFirst, 10, 100, target(null), 1)).toEqual(
