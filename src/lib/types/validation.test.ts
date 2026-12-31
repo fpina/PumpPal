@@ -70,9 +70,7 @@ describe('workout validation', () => {
 	it('accepts form-shaped workout and set values', () => {
 		const workout = createWorkoutSchema.safeParse({
 			creationToken: crypto.randomUUID(),
-			name: 'Push day',
-			date: '2026-07-11',
-			notes: ''
+			date: '2026-07-11'
 		});
 		const workoutSet = addSetSchema.safeParse({
 			workoutExerciseId: '2',

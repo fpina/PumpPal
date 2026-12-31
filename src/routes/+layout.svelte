@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { rememberTimeZone } from '$lib/workout-date';
+	import NewWorkout from '$lib/workouts/NewWorkout.svelte';
 	import StaleNotice from '$lib/workouts/StaleNotice.svelte';
 	import { onMount } from 'svelte';
 	import '../app.css';
@@ -55,7 +56,11 @@
 					>
 					<span class="hidden sm:inline">Progress</span>
 				</a>
-				<a href={resolve('/workouts/new')} class="button-primary !min-h-10 !px-3 sm:!px-4">
+				<NewWorkout
+					token={data.newWorkoutToken}
+					class="button-primary !min-h-10 !px-3 sm:!px-4"
+					inHeader
+				>
 					<svg
 						viewBox="0 0 24 24"
 						class="size-4"
@@ -65,7 +70,7 @@
 						aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg
 					>
 					<span class="hidden sm:inline">New workout</span><span class="sm:hidden">New</span>
-				</a>
+				</NewWorkout>
 				<form method="POST" action="/auth/logout">
 					<button type="submit" class="button-ghost !min-h-10 !px-3" aria-label="Sign out">
 						<svg

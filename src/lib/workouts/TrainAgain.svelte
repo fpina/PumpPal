@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { RepeatableWorkout } from '$lib/training/application/read-models';
-	import { currentWorkoutDate, formatWorkoutDate } from '$lib/workout-date';
-	import { onMount } from 'svelte';
+	import { formatWorkoutDate, workoutTitle } from '$lib/workout-date';
 	import ActionForm from './ActionForm.svelte';
+	import { today } from './today.svelte';
 
 	interface Props {
 		/** Newest first. The token makes a repeated submission create one workout, not two. */
@@ -10,28 +10,23 @@
 	}
 
 	let { workouts }: Props = $props();
-	let date = $state('');
-
-	// The Workout Date is the Athlete's own calendar day, which only the browser knows.
-	const readDate = () => {
-		date = currentWorkoutDate();
-	};
-	onMount(readDate);
+	const workoutDay = today();
 </script>
-
-<!-- A phone can keep this page open overnight. -->
-<svelte:document onvisibilitychange={readDate} />
 
 <section>
 	<h1 class="m-0 text-3xl font-black tracking-tight text-white sm:text-4xl">Train again</h1>
 	<p class="mt-2 text-sm text-[#9bada4]">One tap copies the workout to today and starts it.</p>
 	<ul class="mt-5 grid list-none gap-3 p-0">
 		{#each workouts as workout, index (workout.id)}
-			{@const name = workout.name?.trim() || 'Untitled workout'}
+			{@const name = workoutTitle(workout)}
 			<li class={['surface p-5', index === 0 && '!border-[#c8ff3d]/45 !bg-[#c8ff3d]/8']}>
 				<ActionForm
 					action="?/trainAgain"
-					fields={{ workoutId: workout.id, repeatToken: workout.repeatToken, date }}
+					fields={{
+						workoutId: workout.id,
+						repeatToken: workout.repeatToken,
+						date: workoutDay.date
+					}}
 				>
 					{#snippet children({ pending })}
 						<div class="flex flex-wrap items-center justify-between gap-4">
@@ -46,7 +41,7 @@
 							</div>
 							<button
 								type="submit"
-								disabled={pending || !date}
+								disabled={pending || !workoutDay.date}
 								aria-label="Train again: {name}"
 								class={[
 									index === 0 ? 'button-primary' : 'button-secondary',

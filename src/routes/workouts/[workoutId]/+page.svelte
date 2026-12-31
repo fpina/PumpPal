@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatWorkoutDate } from '$lib/workout-date';
+	import { formatWorkoutDate, workoutTitle } from '$lib/workout-date';
+	import ActionForm from '$lib/workouts/ActionForm.svelte';
 	import AddExercise from '$lib/workouts/AddExercise.svelte';
 	import PrescriptionDetails from '$lib/workouts/PrescriptionDetails.svelte';
 	import PrescriptionExercise from '$lib/workouts/PrescriptionExercise.svelte';
@@ -9,60 +10,42 @@
 	let { data, form } = $props();
 
 	const workout = $derived(data.workout);
+	const title = $derived(workoutTitle(workout));
 	const editable = $derived(workout.capabilities.canEditPrescription);
 	const setCount = $derived(workout.exercises.reduce((count, { sets }) => count + sets.length, 0));
+	const live = $derived(resolve('/workouts/[workoutId]/live', { workoutId: String(workout.id) }));
+	/** Without a set there is nothing to train yet. */
+	const canStart = $derived(workout.capabilities.canStart && setCount > 0);
 </script>
 
-<svelte:head><title>{workout.name || 'Untitled workout'} · PumpPal</title></svelte:head>
+<svelte:head><title>{title} · PumpPal</title></svelte:head>
 
-<div class="space-y-8">
+<div class={['space-y-6', (canStart || workout.capabilities.canResume) && 'pb-24']}>
 	<a href={resolve('/')} class="back-link">← Back to workouts</a>
 
-	<section class="sport-stripe surface px-6 py-8 sm:px-9 sm:py-10">
-		<div class="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
-			<div class="max-w-3xl">
-				<p class="eyebrow">{formatWorkoutDate(workout.date, undefined, 'long')}</p>
-				<h1 class="page-title mt-5">{workout.name || 'Untitled workout'}</h1>
-				{#if workout.notes}
-					<p class="mt-5 max-w-2xl whitespace-pre-wrap text-sm leading-6 text-[#92a49b]">
-						{workout.notes}
-					</p>
+	<section class="flex flex-wrap items-end justify-between gap-6">
+		<div class="max-w-3xl">
+			<p class="eyebrow">{formatWorkoutDate(workout.date, undefined, 'long')}</p>
+			<h1 class="page-title mt-3">{title}</h1>
+			{#if workout.notes}
+				<p class="mt-4 max-w-2xl whitespace-pre-wrap text-sm leading-6 text-[#92a49b]">
+					{workout.notes}
+				</p>
+			{/if}
+		</div>
+		{#if !editable}
+			<div class="flex flex-wrap items-end gap-4">
+				<RepeatWorkout workoutId={workout.id} repeatToken={data.repeatToken} />
+				{#if !workout.capabilities.canResume}
+					<a href={live} class="button-secondary">See results</a>
 				{/if}
 			</div>
-			<div class="flex flex-col items-start gap-5 lg:items-end">
-				<a
-					href={resolve('/workouts/[workoutId]/live', { workoutId: String(workout.id) })}
-					class={workout.capabilities.canResume ? 'button-primary' : 'button-secondary'}
-				>
-					{workout.capabilities.canStart
-						? 'Start Training Session'
-						: workout.capabilities.canResume
-							? 'Resume Training Session'
-							: 'View finished Training Session'}
-				</a>
-				<div class="flex flex-wrap gap-7">
-					<div class="metric">
-						<strong>{workout.exercises.length}</strong><span
-							>{workout.exercises.length === 1 ? 'Exercise' : 'Exercises'}</span
-						>
-					</div>
-					<div class="metric !border-[#3ee8cf]">
-						<strong>{setCount}</strong><span>Total sets</span>
-					</div>
-				</div>
-				<RepeatWorkout workoutId={workout.id} repeatToken={data.repeatToken} />
-			</div>
-		</div>
+		{/if}
 	</section>
 
 	{#if !editable}
 		<p class="status-message">
-			This Training Session has historical results. Its Workout Prescription and Set Results are
-			locked; reopening only appends active time.
-		</p>
-	{:else if workout.lifecycle === 'active'}
-		<p class="status-message !border-[#3ee8cf]/25 !bg-[#3ee8cf]/8 !text-[#6ff5df]">
-			This Training Session is active. You can leave this page and resume without losing its timer.
+			You have finished this workout, so its plan can no longer change. Repeat it to train it again.
 		</p>
 	{/if}
 
@@ -77,37 +60,61 @@
 		</p>
 	{/if}
 
-	<section class="space-y-5">
-		<div>
-			<p class="eyebrow">Session build</p>
-			<h2 class="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">
-				Exercises & sets
-			</h2>
-		</div>
-
-		{#each workout.exercises as entry, index (entry.id)}
-			<PrescriptionExercise
-				{entry}
-				isLast={index === workout.exercises.length - 1}
-				{editable}
-				suggestion={data.suggestions[entry.exercise.id]}
-			/>
-		{:else}
-			<div class="surface px-6 py-12 text-center">
-				<h3 class="text-xl font-black">Build your first movement</h3>
-				<p class="mt-2 text-sm text-[#8da097]">Add an exercise below, then start stacking sets.</p>
-			</div>
-		{/each}
-	</section>
+	{#each workout.exercises as entry, index (entry.id)}
+		<PrescriptionExercise
+			{entry}
+			isLast={index === workout.exercises.length - 1}
+			{editable}
+			suggestion={data.suggestions[entry.exercise.id]}
+		/>
+	{/each}
 
 	{#if editable}
 		<section>
-			<p class="eyebrow">Add movement</p>
-			<h2 class="mb-5 mt-2 text-2xl font-black tracking-tight text-white">Grow the session</h2>
+			<h2 class="mb-4 text-2xl font-black tracking-tight text-white">
+				{workout.exercises.length === 0 ? 'What are you training?' : 'Add another exercise'}
+			</h2>
 			<AddExercise
 				catalog={data.availableExercises}
 				knownExerciseCount={workout.exercises.length}
 			/>
 		</section>
+		{#if workout.exercises.length > 0}
+			<section class="surface p-5 sm:p-7">
+				<h2 class="mb-4 text-lg font-black text-white">Plan it for another day too</h2>
+				<RepeatWorkout workoutId={workout.id} repeatToken={data.repeatToken} />
+			</section>
+		{/if}
 	{/if}
 </div>
+
+{#if canStart}
+	<div class="train-bar">
+		<ActionForm action={`${live}?/start`} fields={{ workoutId: workout.id }}>
+			{#snippet children({ pending })}
+				<button type="submit" class="button-primary" disabled={pending}>
+					{pending ? 'Starting…' : 'Start training'}
+				</button>
+			{/snippet}
+		</ActionForm>
+	</div>
+{:else if workout.capabilities.canResume}
+	<div class="train-bar"><a href={live} class="button-primary">Resume training</a></div>
+{/if}
+
+<style>
+	.train-bar {
+		position: fixed;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		z-index: 30;
+		padding: 0.8rem max(1rem, calc((100vw - 760px) / 2));
+		background: linear-gradient(0deg, #07100c 70%, transparent);
+	}
+	.train-bar .button-primary {
+		width: 100%;
+		min-height: 3.4rem;
+		font-size: 1rem;
+	}
+</style>

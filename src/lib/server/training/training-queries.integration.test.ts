@@ -72,3 +72,33 @@ describe('repeatable workouts', () => {
 		expect(repeatable.map(({ id }) => id)).toEqual([unnamedSquat, unnamedBench, push]);
 	});
 });
+
+databaseTest('a blank workout has nothing in it but its day', async ({ harness }) => {
+	const [athlete, other] = [await harness.athlete(), await harness.athlete()];
+	const date = '2026-07-08';
+	const create = async (id: AthleteId, details: { name?: string; notes?: string } = {}) => {
+		const created = await workoutBuilder.execute(id, {
+			type: 'create_prescription',
+			date,
+			...details
+		});
+		if (!created.ok) throw new Error('Setup failed.');
+		return created.prescriptionId;
+	};
+	await create(other.id);
+	await create(athlete.id, { name: 'Push' });
+	await create(athlete.id, { notes: 'Easy' });
+	const started = await create(athlete.id);
+	await trainingSessions.start(athlete.id, started);
+	const filled = await create(athlete.id);
+	await workoutBuilder.execute(athlete.id, {
+		type: 'add_prescription_exercise',
+		prescriptionId: filled,
+		exerciseId: (await harness.catalogExercise()).id
+	});
+	expect(await trainingQueries.findBlank(athlete.id, date)).toBeNull();
+
+	const blank = await create(athlete.id);
+	expect(await trainingQueries.findBlank(athlete.id, date)).toBe(blank);
+	expect(await trainingQueries.findBlank(athlete.id, '2026-07-09')).toBeNull();
+});

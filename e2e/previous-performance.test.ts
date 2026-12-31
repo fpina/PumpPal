@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { createExercise, expect, newWorkout, test } from './fixtures';
 
 test('an Athlete sees Previous Performance beside every set and how a result compares', async ({
 	page,
@@ -7,12 +7,8 @@ test('an Athlete sees Previous Performance beside every set and how a result com
 	test.setTimeout(60_000);
 	await athlete.register({ name: 'Previous Performance Athlete', emailPrefix: 'previous' });
 
-	await page.getByRole('link', { name: /New workout/i }).click();
-	await page.getByLabel('Workout name').fill('Squat day');
-	await page.getByRole('button', { name: /Save & build workout/i }).click();
-	await page.getByLabel('Exercise name').fill('Back squat');
-	await page.getByLabel('Muscle group').fill('Legs');
-	await page.getByRole('button', { name: 'Create & add' }).click();
+	await newWorkout(page, { name: 'Squat day' });
+	await createExercise(page, 'Back squat', 'Legs');
 	const addSetForm = page
 		.locator('form')
 		.filter({ has: page.getByRole('button', { name: 'Add set' }) });
@@ -26,8 +22,7 @@ test('an Athlete sees Previous Performance beside every set and how a result com
 	const firstSet = page.locator('.live-set').first();
 	const secondSet = page.locator('.live-set').nth(1);
 	const startTraining = async () => {
-		await page.getByRole('link', { name: 'Start Training Session' }).click();
-		await page.getByRole('button', { name: 'Start Training Session' }).click();
+		await page.getByRole('button', { name: 'Start training' }).click();
 	};
 
 	await startTraining();

@@ -1,20 +1,12 @@
-import { expect, test } from './fixtures';
-
-async function createWorkoutPrescription(page: Page, name: string) {
-	await page.getByRole('link', { name: /New workout/i }).click();
-	await page.getByLabel('Workout name').fill(name);
-	await page.getByRole('button', { name: /Save & build workout/i }).click();
-	await expect(page).toHaveURL(/\/workouts\/\d+$/);
-}
+import { createExercise, expect, newWorkout, test } from './fixtures';
 
 test('a Custom Exercise is visible only to its owning Athlete', async ({ page, athlete }) => {
 	const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 	const customExercise = `Private press ${suffix}`;
 
 	await athlete.register({ name: 'Catalog Athlete', emailPrefix: `catalog-${suffix}-owner` });
-	await createWorkoutPrescription(page, 'Owner prescription');
-	await page.getByLabel('Exercise name').fill(customExercise);
-	await page.getByRole('button', { name: 'Create & add' }).click();
+	await newWorkout(page);
+	await createExercise(page, customExercise);
 	await expect(page.getByRole('heading', { name: customExercise })).toBeVisible();
 	const ownerExerciseId = await page
 		.getByLabel('Choose exercise')
@@ -24,7 +16,7 @@ test('a Custom Exercise is visible only to its owning Athlete', async ({ page, a
 
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	await athlete.register({ name: 'Catalog Athlete', emailPrefix: `catalog-${suffix}-other` });
-	await createWorkoutPrescription(page, 'Other prescription');
+	await newWorkout(page);
 	await expect(
 		page.getByLabel('Choose exercise').locator('option', { hasText: customExercise })
 	).toHaveCount(0);
@@ -40,8 +32,7 @@ test('a Custom Exercise is visible only to its owning Athlete', async ({ page, a
 	await page.reload();
 	await expect(page.getByRole('heading', { name: customExercise })).toHaveCount(0);
 
-	await page.getByLabel('Exercise name').fill(customExercise);
-	await page.getByRole('button', { name: 'Create & add' }).click();
+	await createExercise(page, customExercise);
 	await expect(page.getByRole('heading', { name: customExercise })).toBeVisible();
 
 	const normalizedCollision = `  ${customExercise.toUpperCase().replaceAll(' ', '   ')}  `;

@@ -1,7 +1,7 @@
 import { logOperationalFailure } from '$lib/server/operational-log';
 import { trainingQueries, trainingSessions, workoutBuilder } from '$lib/server/training';
 import { requireAthleteId } from '$lib/server/workout-route';
-import { repeatWorkoutSchema } from '$lib/types/workout.validation';
+import { createWorkoutSchema, repeatWorkoutSchema } from '$lib/types/workout.validation';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -43,6 +43,32 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 };
 
 export const actions = {
+	/** Opens a workout for the given day, ready for its first exercise. */
+	create: async ({ request, locals }) => {
+		const athleteId = requireAthleteId(locals);
+		const input = createWorkoutSchema.safeParse(Object.fromEntries(await request.formData()));
+		if (!input.success) return fail(400, { message: 'Could not start a workout.' });
+
+		let prescriptionId;
+		try {
+			prescriptionId = await trainingQueries.findBlank(athleteId, input.data.date);
+			if (prescriptionId === null) {
+				const outcome = await workoutBuilder.execute(athleteId, {
+					type: 'create_prescription',
+					...input.data
+				});
+				if (!outcome.ok) {
+					return fail(409, { message: 'That request has already been used. Please try again.' });
+				}
+				prescriptionId = outcome.prescriptionId;
+			}
+		} catch (cause) {
+			logOperationalFailure('workout.create', cause);
+			return fail(500, { message: 'Could not start a workout. Please try again.' });
+		}
+		redirect(303, `/workouts/${prescriptionId}`);
+	},
+
 	/**
 	 * Repeats a workout and starts it. Both steps are harmless when repeated with the same token, so
 	 * a retry finishes whatever an earlier attempt left undone.

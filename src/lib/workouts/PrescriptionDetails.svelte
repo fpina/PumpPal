@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { TrainingView } from '$lib/training/application/read-models';
+	import { workoutTitle } from '$lib/workout-date';
 	import ActionForm from './ActionForm.svelte';
 	import ConfirmForm from './ConfirmForm.svelte';
 
@@ -15,7 +16,7 @@
 		<summary
 			class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-bold text-white sm:px-7"
 		>
-			<span>Edit workout details</span>
+			<span>Name, date & notes</span>
 			<span aria-hidden="true" class="text-[#c8ff3d] transition group-open:rotate-45">+</span>
 		</summary>
 		<div class="border-t border-white/6 p-5 sm:p-7">
@@ -32,6 +33,7 @@
 							name="name"
 							maxlength="255"
 							value={rejection?.values?.name ?? workout.name ?? ''}
+							placeholder={workoutTitle({ name: null, date: workout.date })}
 							class="field-control"
 						/>
 						{#if rejection?.errors?.name}<p class="field-error">{rejection.errors.name[0]}</p>{/if}

@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { createExercise, expect, newWorkout, test } from './fixtures';
 
 test('an athlete can edit and delete their workout log while other users cannot access it', async ({
 	page,
@@ -9,15 +9,9 @@ test('an athlete can edit and delete their workout log while other users cannot 
 	const ownerSuffix = `${suffix}-owner`;
 	await athlete.register({ name: 'Issue Two Athlete', emailPrefix: `issue-two-${ownerSuffix}` });
 
-	await page.getByRole('link', { name: /New workout/i }).click();
-	await page.getByLabel('Workout name').fill('Heavy push');
-	await page.getByLabel('Session notes').fill('Original note');
-	await page.getByRole('button', { name: /Save & build workout/i }).click();
-	await expect(page).toHaveURL(/\/workouts\/\d+$/);
+	await newWorkout(page, { name: 'Heavy push', notes: 'Original note' });
 
-	await page.getByLabel('Exercise name').fill(`Incline press ${suffix}`);
-	await page.getByLabel('Muscle group').fill('Chest');
-	await page.getByRole('button', { name: 'Create & add' }).click();
+	await createExercise(page, `Incline press ${suffix}`, 'Chest');
 	await expect(page.getByRole('heading', { name: `Incline press ${suffix}` })).toBeVisible();
 
 	await page.getByLabel('Reps').fill('8');
@@ -27,8 +21,7 @@ test('an athlete can edit and delete their workout log while other users cannot 
 	await expect(page.getByText('Set Target: 8 reps · 70 kg')).toBeVisible();
 
 	const otherTab = await page.context().newPage();
-	await page.getByLabel('Exercise name').fill('Removed elsewhere');
-	await page.getByRole('button', { name: 'Create & add' }).click();
+	await createExercise(page, 'Removed elsewhere');
 	await expect(page.locator('article h3')).toHaveCount(2);
 	await otherTab.goto(page.url());
 	await otherTab
@@ -43,7 +36,7 @@ test('an athlete can edit and delete their workout log while other users cannot 
 	await expect(page.locator('article h3')).toHaveCount(1);
 	await expect(page.getByRole('status')).toHaveText('Prescription Exercise not found.');
 
-	await page.getByText('Edit workout details').click();
+	await page.getByText('Name, date & notes').click();
 	await page.getByLabel('Workout name').fill('Heavy push updated');
 	await page.getByLabel('Notes', { exact: true }).fill('Updated note');
 	await page.getByRole('button', { name: 'Save workout' }).click();
@@ -68,14 +61,12 @@ test('an athlete can edit and delete their workout log while other users cannot 
 	await expect(page.getByText('Set Target: 6 reps · 60 kg')).toBeVisible();
 	await page.getByRole('button', { name: 'Remove' }).click();
 	await page.getByRole('button', { name: 'Remove exercise' }).click();
-	await expect(page.getByText('Build your first movement')).toBeVisible();
+	await expect(page.getByText('What are you training?')).toBeVisible();
 
 	const secondExercise = `Populated delete ${suffix}`;
-	await page.getByLabel('Exercise name').fill('Moved up');
-	await page.getByRole('button', { name: 'Create & add' }).click();
+	await createExercise(page, 'Moved up');
 	await expect(page.locator('article h3')).toHaveText(['Moved up']);
-	await page.getByLabel('Exercise name').fill(secondExercise);
-	await page.getByRole('button', { name: 'Create & add' }).click();
+	await createExercise(page, secondExercise);
 	await expect(page.locator('article h3')).toHaveText(['Moved up', secondExercise]);
 	await page.getByRole('button', { name: `Move ${secondExercise} up` }).click();
 	await expect(page.locator('article h3')).toHaveText([secondExercise, 'Moved up']);
@@ -91,14 +82,10 @@ test('an athlete can edit and delete their workout log while other users cannot 
 	await expect(page).toHaveURL('/');
 	await expect(page.getByText('Heavy push updated')).not.toBeVisible();
 
-	await page.getByRole('link', { name: /New workout/i }).click();
-	await page.getByLabel('Workout name').fill('Private ownership check');
-	await page.getByRole('button', { name: /Save & build workout/i }).click();
-	await expect(page).toHaveURL(/\/workouts\/\d+$/);
+	await newWorkout(page, { name: 'Private ownership check' });
 	const privateWorkoutUrl = page.url();
 	const privateWorkoutId = privateWorkoutUrl.split('/').at(-1)!;
-	await page.getByLabel('Exercise name').fill(`Private exercise ${suffix}`);
-	await page.getByRole('button', { name: 'Create & add' }).click();
+	await createExercise(page, `Private exercise ${suffix}`);
 	await page.getByLabel('Reps').fill('7');
 	await page.getByRole('button', { name: 'Add set' }).click();
 	await page.getByText('Edit', { exact: true }).click();

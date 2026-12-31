@@ -19,7 +19,8 @@ const workoutDetails = z.object({
 	notes: z.string().trim().max(2000, 'Notes must be 2,000 characters or fewer.').optional()
 });
 
-export const createWorkoutSchema = workoutDetails.extend({
+/** A workout starts with nothing but its day. */
+export const createWorkoutSchema = workoutDetails.pick({ date: true }).extend({
 	creationToken: z.string().uuid('Reload the page, then try again.')
 });
 

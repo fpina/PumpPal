@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ execute: vi.fn(), start: vi.fn() }));
+const mocks = vi.hoisted(() => ({ execute: vi.fn(), start: vi.fn(), findBlank: vi.fn() }));
 
 vi.mock('$lib/server/training', () => ({
 	workoutBuilder: { execute: mocks.execute },
 	trainingSessions: { start: mocks.start },
-	trainingQueries: {}
+	trainingQueries: { findBlank: mocks.findBlank }
 }));
 
 import { actions } from '../../routes/+page.server';
@@ -22,13 +22,53 @@ function trainAgain(fields: Record<string, string> = {}) {
 	} as never);
 }
 
-describe('train again', () => {
-	afterEach(() => {
-		mocks.execute.mockReset();
-		mocks.start.mockReset();
-		vi.restoreAllMocks();
+function create(date = '2026-07-08') {
+	const body = new FormData();
+	body.set('creationToken', repeatToken);
+	body.set('date', date);
+	return actions.create({
+		request: new Request('http://localhost/', { method: 'POST', body }),
+		locals: { user: { id: 'athlete-id' } }
+	} as never);
+}
+
+afterEach(() => {
+	mocks.execute.mockReset();
+	mocks.start.mockReset();
+	mocks.findBlank.mockReset();
+	vi.restoreAllMocks();
+});
+
+describe('a new workout', () => {
+	it('is created for the given day and opened', async () => {
+		mocks.findBlank.mockResolvedValue(null);
+		mocks.execute.mockResolvedValue({ ok: true, prescriptionId: 7 });
+		await expect(create()).rejects.toMatchObject({ status: 303, location: '/workouts/7' });
+		expect(mocks.execute).toHaveBeenCalledWith('athlete-id', {
+			type: 'create_prescription',
+			creationToken: repeatToken,
+			date: '2026-07-08'
+		});
 	});
 
+	it('is the one that was left blank on that day, if any', async () => {
+		mocks.findBlank.mockResolvedValue(3);
+		await expect(create()).rejects.toMatchObject({ status: 303, location: '/workouts/3' });
+		expect(mocks.execute).not.toHaveBeenCalled();
+	});
+
+	it('needs a day, and reports what went wrong', async () => {
+		expect(await create('')).toMatchObject({ status: 400 });
+		mocks.findBlank.mockResolvedValue(null);
+		mocks.execute.mockResolvedValue({ ok: false, code: 'conflict' });
+		expect(await create()).toMatchObject({ status: 409 });
+		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		mocks.findBlank.mockRejectedValue(new Error('gone'));
+		expect(await create()).toMatchObject({ status: 500 });
+	});
+});
+
+describe('train again', () => {
 	it('repeats the workout, starts the copy, and opens it', async () => {
 		mocks.execute.mockResolvedValue({ ok: true, prescriptionId: 7 });
 		mocks.start.mockResolvedValue({ ok: true });

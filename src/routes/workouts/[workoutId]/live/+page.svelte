@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { formatSetPerformance } from '$lib/training/domain/set-performance';
-	import { formatWorkoutDate } from '$lib/workout-date';
+	import { formatWorkoutDate, workoutTitle } from '$lib/workout-date';
 	import ActionForm from '$lib/workouts/ActionForm.svelte';
 	import ConfirmForm from '$lib/workouts/ConfirmForm.svelte';
 	import { keepScreenAwake } from '$lib/workouts/keep-awake.svelte';
@@ -66,7 +66,7 @@
 	);
 </script>
 
-<svelte:head><title>Live training · {workout.name || 'Workout'}</title></svelte:head>
+<svelte:head><title>Live training · {workoutTitle(workout)}</title></svelte:head>
 
 <div class="live-shell">
 	<header class="live-header">
@@ -76,7 +76,7 @@
 		<div class="live-heading">
 			<div>
 				<p class="eyebrow">Live training</p>
-				<h1>{workout.name || 'Untitled workout'}</h1>
+				<h1>{workoutTitle(workout)}</h1>
 			</div>
 			<div class="session-clock" role="timer" aria-label={`Workout duration ${clock.elapsed}`}>
 				<span>Session</span><strong>{clock.elapsed}</strong>
@@ -100,7 +100,7 @@
 			<h2>Start strong.</h2>
 			<p>Your targets are set. Starting records the session time and unlocks set tracking.</p>
 			<ActionForm action="?/start" fields={{ workoutId: workout.id }}>
-				<button type="submit" class="button-primary">Start Training Session</button>
+				<button type="submit" class="button-primary">Start training</button>
 			</ActionForm>
 		</section>
 	{:else if workout.capabilities.canReopen}

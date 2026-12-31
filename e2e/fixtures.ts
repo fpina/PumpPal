@@ -62,3 +62,25 @@ export const test = base.extend<{ athlete: BrowserAthleteHarness }>({
 });
 
 export { expect };
+
+/** Starts a workout for today and leaves the page ready for its first exercise. */
+export async function newWorkout(page: Page, details: { name?: string; notes?: string } = {}) {
+	await page.getByRole('button', { name: /^New/ }).click();
+	await expect(page).toHaveURL(/\/workouts\/\d+$/);
+	if (!details.name && !details.notes) return;
+	await page.getByText('Name, date & notes').click();
+	if (details.name) await page.getByLabel('Workout name').fill(details.name);
+	if (details.notes) await page.getByLabel('Notes', { exact: true }).fill(details.notes);
+	await page.getByRole('button', { name: 'Save workout' }).click();
+	await expect(page.getByRole('status')).toHaveText('Workout updated.');
+	await page.getByText('Name, date & notes').click();
+}
+
+/** Adds an exercise that is not in the Exercise Catalog yet. */
+export async function createExercise(page: Page, name: string, muscleGroup?: string) {
+	const count = await page.locator('article h3').count();
+	await page.getByLabel('Exercise name').fill(name);
+	if (muscleGroup) await page.getByLabel('Muscle group').fill(muscleGroup);
+	await page.getByRole('button', { name: 'Create & add' }).click();
+	await expect(page.locator('article h3')).toHaveCount(count + 1);
+}

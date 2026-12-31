@@ -3,7 +3,15 @@ import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/svelte';
 import Page from './+page.svelte';
 
-const nothing = { user: null, active: [], repeatable: [], workouts: [], total: 0, pages: 1 };
+const nothing = {
+	user: null,
+	newWorkoutToken: '00000000-0000-4000-8000-000000000009' as const,
+	active: [],
+	repeatable: [],
+	workouts: [],
+	total: 0,
+	pages: 1
+};
 const pushToken = '00000000-0000-4000-8000-000000000001' as const;
 const push = {
 	id: 1,
@@ -25,13 +33,18 @@ describe('/+page.svelte', () => {
 		render(Page, { data: nothing });
 		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Built by\s*the work\.$/);
 		expect(screen.queryByRole('button', { name: /Train again/ })).toBeNull();
+		const form = screen.getByRole('button', { name: 'Start training' }).closest('form')!;
+		expect(Object.fromEntries(new FormData(form))).toEqual({
+			creationToken: nothing.newWorkoutToken,
+			date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
+		});
 	});
 
 	test('offers each recent workout to train again', () => {
 		render(Page, { data: { ...nothing, repeatable: [push, unnamed] } });
 		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Train again');
 		expect(screen.getByText('Bench, Dip')).toBeVisible();
-		expect(screen.getByRole('button', { name: 'Train again: Untitled workout' })).toBeEnabled();
+		expect(screen.getByRole('button', { name: 'Train again: Wednesday workout' })).toBeEnabled();
 
 		const form = screen.getByRole('button', { name: 'Train again: Push' }).closest('form')!;
 		expect(Object.fromEntries(new FormData(form))).toEqual({

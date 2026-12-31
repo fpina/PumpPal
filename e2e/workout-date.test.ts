@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { createExercise, expect, newWorkout, test } from './fixtures';
 
 test.use({ timezoneId: 'Pacific/Kiritimati' });
 
@@ -12,25 +12,19 @@ test('an Athlete can create, edit, and repeat an exact Workout Date in UTC+14', 
 		emailPrefix: `workout-date-${suffix}`
 	});
 
-	await page.getByRole('link', { name: /New workout/i }).click();
-	await expect(page).toHaveURL('/workouts/new');
-	// Rejected on a page that came from the server, where Svelte resets fields it thinks are stale.
-	// The date the browser fills in shows that the page is interactive.
-	await page.reload();
-	await expect(page.getByLabel('Workout Date')).not.toHaveValue('');
-	await page.getByLabel('Workout name').fill('Timezone-proof session');
-	await page.getByLabel('Workout Date').fill('0206-03-08');
-	await page.getByRole('button', { name: /Save & build workout/i }).click();
-	await expect(page.getByText('Enter a year from 1900 to 2099.')).toBeVisible();
-	await expect(page.getByLabel('Workout Date')).toHaveValue('0206-03-08');
-	await expect(page.getByLabel('Workout name')).toHaveValue('Timezone-proof session');
-	await page.getByLabel('Workout Date').fill('2026-03-08');
-	await page.getByRole('button', { name: /Save & build workout/i }).click();
-	await expect(page.getByLabel('Workout Date')).toHaveValue('2026-03-08');
-	await expect(page.getByText('March 8, 2026')).toBeVisible();
+	// The server's day is hours or a whole day behind this Athlete's.
+	const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Kiritimati' });
+	const before = date.format();
+	await newWorkout(page);
+	const today = await page.getByLabel('Workout Date').inputValue();
+	expect([before, date.format()]).toContain(today);
+	const weekday = new Intl.DateTimeFormat('en', { timeZone: 'UTC', weekday: 'long' });
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+		`${weekday.format(new Date(today))} workout`
+	);
 
 	await page.reload({ waitUntil: 'networkidle' });
-	await page.getByText('Edit workout details').click();
+	await page.getByText('Name, date & notes').click();
 	await page.getByLabel('Workout Date').fill('2206-11-01');
 	await page.getByRole('button', { name: 'Save workout' }).click();
 	await expect(page.getByText('Enter a year from 1900 to 2099.')).toBeVisible();
@@ -40,13 +34,15 @@ test('an Athlete can create, edit, and repeat an exact Workout Date in UTC+14', 
 	await expect(page.getByLabel('Workout Date')).toHaveValue('2026-11-01');
 	await expect(page.getByText('November 1, 2026')).toBeVisible();
 
+	await createExercise(page, `Squat ${suffix}`);
+	await page.getByLabel('Reps').fill('5');
+	await page.getByRole('button', { name: 'Add set' }).click();
 	await page.getByLabel('Repeat on').fill('2027-01-02');
 	await page.getByRole('button', { name: 'Repeat workout' }).click();
 	await expect(page.getByLabel('Workout Date')).toHaveValue('2027-01-02');
 	await expect(page.getByText('January 2, 2027')).toBeVisible();
 
-	await page.getByRole('link', { name: 'Start Training Session' }).click();
-	await page.getByRole('button', { name: 'Start Training Session' }).click();
+	await page.getByRole('button', { name: 'Start training' }).click();
 	await expect(page.locator('.session-clock')).toHaveAttribute(
 		'aria-label',
 		/Workout duration 00:[01]\d/

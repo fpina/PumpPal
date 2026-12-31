@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { createExercise, expect, newWorkout, test } from './fixtures';
 
 test('an Athlete can run, resume, finish, and reopen a Training Session', async ({
 	page,
@@ -8,16 +8,11 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 	const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 	await athlete.register({ name: 'Live Training Athlete', emailPrefix: `live-${suffix}` });
 
-	await page.getByRole('link', { name: /New workout/i }).click();
-	await page.getByLabel('Workout name').fill('Live strength session');
-	await page.getByRole('button', { name: /Save & build workout/i }).click();
-	await expect(page).toHaveURL(/\/workouts\/\d+$/);
+	await newWorkout(page, { name: 'Live strength session' });
 	const detailUrl = page.url();
 	const workoutId = detailUrl.split('/').at(-1)!;
 
-	await page.getByLabel('Exercise name').fill(`Live squat ${suffix}`);
-	await page.getByLabel('Muscle group').fill('Legs');
-	await page.getByRole('button', { name: 'Create & add' }).click();
+	await createExercise(page, `Live squat ${suffix}`, 'Legs');
 	for (const [index, [reps, weight]] of [
 		['8', '100'],
 		['6', '105']
@@ -32,9 +27,7 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 		await expect(page.locator('.sets li')).toHaveCount(index + 1);
 	}
 
-	await page.getByRole('link', { name: 'Start Training Session' }).click();
-	await expect(page).toHaveURL(`${detailUrl}/live`);
-	await page.getByRole('button', { name: 'Start Training Session' }).click();
+	await page.getByRole('button', { name: 'Start training' }).click();
 	await expect(page.getByText('0 / 2 sets complete')).toBeVisible();
 
 	const firstSet = page.locator('.live-set').first();
@@ -78,8 +71,8 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 	await page.getByRole('link', { name: /Live strength session.*Resume/ }).click();
 	await expect(page).toHaveURL(`${detailUrl}/live`);
 	await page.goto(detailUrl);
-	await expect(page.getByRole('link', { name: 'Resume Training Session' })).toBeVisible();
-	await page.getByRole('link', { name: 'Resume Training Session' }).click();
+	await expect(page.getByRole('link', { name: 'Resume training' })).toBeVisible();
+	await page.getByRole('link', { name: 'Resume training' }).click();
 	await page.getByRole('button', { name: 'Finish Training Session' }).click();
 	await page.getByRole('button', { name: 'Finish now' }).click();
 	await expect(page.getByRole('heading', { name: 'Session locked.' })).toBeVisible();

@@ -61,7 +61,13 @@ function pageOf(...states: SetView['state'][]) {
 		canEditPrescription: true
 	} as TrainingView['capabilities'];
 	return {
-		data: { user: null, workout, performance: null, suggestions: {} },
+		data: {
+			user: null,
+			newWorkoutToken: '00000000-0000-4000-8000-000000000009' as const,
+			workout,
+			performance: null,
+			suggestions: {}
+		},
 		form: null
 	};
 }

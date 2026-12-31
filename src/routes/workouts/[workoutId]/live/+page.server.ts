@@ -15,7 +15,7 @@ import {
 	setMutationSchema,
 	workoutMutationSchema
 } from '$lib/types/workout.validation';
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
@@ -33,6 +33,8 @@ interface TransitionAction<S extends z.ZodObject> {
 	) => Promise<TransitionOutcome<string>>;
 	/** What the Athlete reads. */
 	messages: { invalid: string; rejected: string; operational: string };
+	/** Opens the live page, for a form that is on another page too. */
+	opensSession?: boolean;
 }
 
 /** One form action of the live page: read the form, run one Training Session command, report. */
@@ -40,7 +42,8 @@ function transitionAction<S extends z.ZodObject>({
 	operation,
 	schema,
 	command,
-	messages
+	messages,
+	opensSession = false
 }: TransitionAction<S>) {
 	return async ({ request, params, locals }: RequestEvent) => {
 		const athleteId = requireAthleteId(locals);
@@ -57,18 +60,22 @@ function transitionAction<S extends z.ZodObject>({
 		) {
 			return fail(400, { success: false, message: messages.invalid });
 		}
+		let outcome;
 		try {
-			const outcome = await command(athleteId, workoutId, input.data);
-			if (outcome.ok) return { success: true, message: '' };
-			const status = outcome.code === 'not_found' ? 404 : 409;
-			const message = outcome.code === 'already_recorded' ? ALREADY_RECORDED : messages.rejected;
-			// The set is named so that the page can say this next to it.
-			const setId = 'setId' in input.data ? Number(input.data.setId) : null;
-			return fail(status, { success: false, message, setId });
+			outcome = await command(athleteId, workoutId, input.data);
 		} catch (cause) {
 			logOperationalFailure(operation, cause);
 			return fail(500, { success: false, message: messages.operational });
 		}
+		if (outcome.ok) {
+			if (opensSession) redirect(303, `/workouts/${workoutId}/live`);
+			return { success: true, message: '' };
+		}
+		const status = outcome.code === 'not_found' ? 404 : 409;
+		const message = outcome.code === 'already_recorded' ? ALREADY_RECORDED : messages.rejected;
+		// The set is named so that the page can say this next to it.
+		const setId = 'setId' in input.data ? Number(input.data.setId) : null;
+		return fail(status, { success: false, message, setId });
 	};
 }
 
@@ -107,10 +114,11 @@ export const actions = {
 		operation: 'training_session.start',
 		schema: workoutMutationSchema,
 		command: trainingSessions.start,
+		opensSession: true,
 		messages: {
 			invalid: 'Invalid workout.',
-			rejected: 'This Training Session cannot be started.',
-			operational: 'Could not start this Training Session.'
+			rejected: 'This workout cannot be started.',
+			operational: 'Could not start this workout. Please try again.'
 		}
 	}),
 	reopen: transitionAction({

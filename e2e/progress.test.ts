@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures';
+import { createExercise, expect, newWorkout, test } from './fixtures';
 
 test('an Athlete sees training add up and drills into an exercise', async ({ page, athlete }) => {
 	test.setTimeout(60_000);
@@ -7,16 +7,13 @@ test('an Athlete sees training add up and drills into an exercise', async ({ pag
 	await page.getByRole('link', { name: 'Progress' }).click();
 	await expect(page.getByRole('heading', { name: 'Nothing to measure yet' })).toBeVisible();
 
-	await page.getByRole('link', { name: /New workout/i }).click();
-	await page.getByRole('button', { name: /Save & build workout/i }).click();
-	await page.getByLabel('Exercise name').fill('Back squat');
-	await page.getByRole('button', { name: 'Create & add' }).click();
+	await newWorkout(page);
+	await createExercise(page, 'Back squat');
 	await page.getByLabel('Reps').fill('10');
 	await page.getByLabel('Weight').fill('100');
 	await page.getByRole('button', { name: 'Add set' }).click();
 	await expect(page.locator('.sets li')).toHaveCount(1);
-	await page.getByRole('link', { name: 'Start Training Session' }).click();
-	await page.getByRole('button', { name: 'Start Training Session' }).click();
+	await page.getByRole('button', { name: 'Start training' }).click();
 	await page.getByRole('button', { name: /^Done/ }).click();
 	await expect(page.getByText('1 / 1 sets complete')).toBeVisible();
 	await page.getByRole('button', { name: 'Finish Training Session' }).click();

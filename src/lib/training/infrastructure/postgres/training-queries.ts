@@ -112,6 +112,34 @@ export function trainingQueries(database: Database) {
 				.limit(limit);
 		},
 
+		/**
+		 * A workout on that day that the Athlete opened and left without adding anything, so that
+		 * starting a new one again does not pile up empty workouts.
+		 */
+		async findBlank(athleteId: AthleteId, date: string): Promise<number | null> {
+			const [blank] = await database
+				.select({ id: workoutPrescription.id })
+				.from(workoutPrescription)
+				.leftJoin(
+					prescriptionExercise,
+					eq(prescriptionExercise.prescriptionId, workoutPrescription.id)
+				)
+				.leftJoin(trainingSession, eq(trainingSession.prescriptionId, workoutPrescription.id))
+				.where(
+					and(
+						eq(workoutPrescription.athleteId, athleteId),
+						eq(workoutPrescription.date, date),
+						isNull(workoutPrescription.name),
+						isNull(workoutPrescription.notes),
+						isNull(prescriptionExercise.id),
+						isNull(trainingSession.id)
+					)
+				)
+				.orderBy(desc(workoutPrescription.id))
+				.limit(1);
+			return blank?.id ?? null;
+		},
+
 		async countPrescriptions(athleteId: AthleteId): Promise<number> {
 			const [{ total }] = await database
 				.select({ total: count() })

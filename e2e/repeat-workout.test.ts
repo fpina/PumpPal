@@ -1,6 +1,6 @@
-import { expect, test } from './fixtures';
+import { createExercise, expect, newWorkout, test } from './fixtures';
 
-test('an athlete can repeat populated and empty workouts without duplicating submissions', async ({
+test('an athlete can repeat a workout without duplicating submissions', async ({
 	page,
 	athlete
 }) => {
@@ -10,20 +10,12 @@ test('an athlete can repeat populated and empty workouts without duplicating sub
 	const exerciseName = `Tempo press ${suffix}`;
 	await athlete.register({ name: 'Repeat Workout Athlete', emailPrefix: `repeat-${suffix}` });
 
-	await page.getByRole('link', { name: /New workout/i }).click();
-	await page.getByLabel('Workout name').fill('Repeatable push day');
-	await page.getByLabel('Session notes').fill('Keep one rep in reserve');
-	await page.getByRole('button', { name: /Save & build workout/i }).click();
-	await expect(page).toHaveURL(/\/workouts\/\d+$/);
+	await newWorkout(page, { name: 'Repeatable push day', notes: 'Keep one rep in reserve' });
 	const sourceUrl = page.url();
 
-	await page.getByLabel('Exercise name').fill(warmupName);
-	await page.getByLabel('Muscle group').fill('Chest');
-	await page.getByRole('button', { name: 'Create & add' }).click();
+	await createExercise(page, warmupName, 'Chest');
 	await expect(page.getByRole('heading', { name: warmupName })).toBeVisible();
-	await page.getByLabel('Exercise name').fill(exerciseName);
-	await page.getByLabel('Muscle group').fill('Chest');
-	await page.getByRole('button', { name: 'Create & add' }).click();
+	await createExercise(page, exerciseName, 'Chest');
 	await expect(page.getByRole('heading', { name: exerciseName })).toBeVisible();
 	await page.getByLabel('Choose exercise').selectOption({ label: `${exerciseName} · Chest` });
 	await page.getByLabel('Notes — optional').fill('Three-second lowering phase');
@@ -53,8 +45,7 @@ test('an athlete can repeat populated and empty workouts without duplicating sub
 	await expect(page.getByText('Set Target: 8 reps · 70 kg')).toBeVisible();
 	const repeatedUrl = page.url();
 
-	await page.getByRole('link', { name: 'Start Training Session' }).click();
-	await page.getByRole('button', { name: 'Start Training Session' }).click();
+	await page.getByRole('button', { name: 'Start training' }).click();
 	const liveSet = page.locator('.live-set').first();
 	await liveSet.getByLabel('Reps').fill('9');
 	await liveSet.getByLabel('Load').fill('70');
@@ -77,14 +68,14 @@ test('an athlete can repeat populated and empty workouts without duplicating sub
 	await page.goto('/');
 	await expect(page.getByRole('link', { name: 'Repeatable push day' })).toHaveCount(2);
 
-	await page.getByRole('link', { name: /New workout/i }).click();
-	await page.getByLabel('Workout name').fill('Empty recovery session');
-	await page.getByRole('button', { name: /Save & build workout/i }).click();
-	await expect(page).toHaveURL(/\/workouts\/\d+$/);
-	const emptySourceUrl = page.url();
-	await page.getByRole('button', { name: 'Repeat workout' }).click();
-	await expect(page).not.toHaveURL(emptySourceUrl);
-	await expect(page.getByText('Build your first movement')).toBeVisible();
+	// A workout that was opened and left is offered again instead of piling up.
+	await newWorkout(page);
+	const blankUrl = page.url();
+	await expect(page.getByRole('button', { name: 'Start training' })).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Repeat workout' })).toHaveCount(0);
+	await page.goto('/');
+	await newWorkout(page);
+	await expect(page).toHaveURL(blankUrl);
 
 	await page.getByRole('button', { name: 'Sign out' }).click();
 	await athlete.register({
@@ -106,17 +97,13 @@ test('an athlete trains the last workout again with one tap', async ({ page, ath
 	await athlete.register({ name: 'Train Again Athlete', emailPrefix: `again-${suffix}` });
 	const trainAgain = page.getByRole('button', { name: 'Train again: Push day' });
 
-	await page.getByRole('link', { name: /New workout/i }).click();
-	await page.getByLabel('Workout name').fill('Push day');
-	await page.getByRole('button', { name: /Save & build workout/i }).click();
-	await page.getByLabel('Exercise name').fill(`Bench ${suffix}`);
-	await page.getByRole('button', { name: 'Create & add' }).click();
+	await newWorkout(page, { name: 'Push day' });
+	await createExercise(page, `Bench ${suffix}`);
 	await page.getByLabel('Reps').fill('8');
 	await page.getByLabel('Weight').fill('60');
 	await page.getByRole('button', { name: 'Add set' }).click();
 	await expect(page.locator('.sets li')).toHaveCount(1);
-	await page.getByRole('link', { name: 'Start Training Session' }).click();
-	await page.getByRole('button', { name: 'Start Training Session' }).click();
+	await page.getByRole('button', { name: 'Start training' }).click();
 	await page.getByRole('button', { name: 'Done · 8 × 60 kg' }).click();
 	await expect(page.getByText('1 / 1 sets complete')).toBeVisible();
 
