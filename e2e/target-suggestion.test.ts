@@ -1,4 +1,4 @@
-import { createExercise, expect, newWorkout, test } from './fixtures';
+import { addExercise, expect, newWorkout, test } from './fixtures';
 
 test('an Athlete gets a suggested target after two good sessions and accepts it', async ({
 	page,
@@ -8,7 +8,7 @@ test('an Athlete gets a suggested target after two good sessions and accepts it'
 	await athlete.register({ name: 'Suggestion Athlete', emailPrefix: 'suggestion' });
 
 	await newWorkout(page);
-	await createExercise(page, 'Back squat');
+	await addExercise(page, 'Back squat');
 	await expect(page.getByText(/No suggested target\..*So far: 0\./)).toBeVisible();
 	await page.getByLabel('Reps').fill('8');
 	await page.getByLabel('Weight').fill('100');

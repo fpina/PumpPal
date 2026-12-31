@@ -76,11 +76,19 @@ export async function newWorkout(page: Page, details: { name?: string; notes?: s
 	await page.getByText('Name, date & notes').click();
 }
 
+/** Adds an exercise that the Athlete finds in the Exercise Catalog. */
+export async function addExercise(page: Page, name: string) {
+	const count = await page.locator('article h3').count();
+	await page.getByLabel('Find or create an exercise').fill(name);
+	await page.getByRole('button', { name: `Add ${name}`, exact: true }).click();
+	await expect(page.locator('article h3')).toHaveCount(count + 1);
+}
+
 /** Adds an exercise that is not in the Exercise Catalog yet. */
 export async function createExercise(page: Page, name: string, muscleGroup?: string) {
 	const count = await page.locator('article h3').count();
-	await page.getByLabel('Exercise name').fill(name);
-	if (muscleGroup) await page.getByLabel('Muscle group').fill(muscleGroup);
-	await page.getByRole('button', { name: 'Create & add' }).click();
+	await page.getByLabel('Find or create an exercise').fill(name);
+	if (muscleGroup) await page.getByLabel(/^Muscle group —/).fill(muscleGroup);
+	await page.getByRole('button', { name: `Create “${name}”` }).click();
 	await expect(page.locator('article h3')).toHaveCount(count + 1);
 }

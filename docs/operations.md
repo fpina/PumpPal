@@ -6,6 +6,8 @@
 
 A local database created by the retired schema-push workflow must be recreated before adopting migrations because it has no migration ledger. Do not try to mix unmanaged schema state with the versioned history.
 
+The common Catalog Exercises that every Athlete sees are delivered the same way (migration 0017). The app lists the ones an Athlete has not used by id, so insert new ones from popular to rare. A migration never renames or replaces an exercise that is already in the shared catalog.
+
 ### Splitting prescriptions and sessions (migrations 0015 and 0016)
 
 These migrations copy every workout into separate prescription and session tables, check the copy, and then drop the `workout`, `workout_exercise`, and `set` tables. The old application cannot run on the new schema.

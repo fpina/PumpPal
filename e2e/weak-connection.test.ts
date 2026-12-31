@@ -66,14 +66,16 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 	});
 
 	await test.step('adding from the catalog again after a lost answer adds it once', async () => {
-		await page.getByLabel('Choose exercise').selectOption({ index: 1 });
-		await page.getByLabel('Notes — optional').fill('Finisher');
+		const add = page.getByRole('button', { name: 'Add Bench press', exact: true });
+		await page.getByText('Add it with a note').click();
+		await page.getByLabel('Note for the next exercise').fill('Finisher');
 		await loseNextAnswer(page, 'addExercise');
-		await page.getByRole('button', { name: 'Add from Catalog' }).click();
+		await add.click();
 		await expect(page.getByText('could not be reached')).toBeVisible();
-		await page.getByRole('button', { name: 'Add from Catalog' }).click();
+		await add.click();
 		await expect(page.getByRole('status')).toHaveText('Exercise added.');
 		await expect(exercises).toHaveCount(2);
+		await expect(page.getByText('Finisher')).toHaveCount(1);
 	});
 
 	await page.getByRole('button', { name: 'Start training' }).click();

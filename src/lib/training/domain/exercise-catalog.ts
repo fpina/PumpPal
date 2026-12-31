@@ -8,15 +8,19 @@ export interface CustomExercise {
 	readonly description: string | null;
 }
 
+const tidy = (name: string) => name.trim().replace(/\s+/gu, ' ');
+
+/** Names that differ only in spacing or case are the same name. */
+export const normalizeName = (name: string) => tidy(name).toLowerCase();
+
 export function customExercise(details: {
 	name: string;
 	muscleGroup?: string | null;
 	description?: string | null;
 }): CustomExercise {
-	const name = details.name.trim().replace(/\s+/gu, ' ');
 	return {
-		name,
-		normalizedName: name.toLowerCase(),
+		name: tidy(details.name),
+		normalizedName: normalizeName(details.name),
 		muscleGroup: details.muscleGroup || null,
 		description: details.description || null
 	};

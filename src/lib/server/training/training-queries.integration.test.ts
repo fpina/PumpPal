@@ -102,3 +102,38 @@ databaseTest('a blank workout has nothing in it but its day', async ({ harness }
 	expect(await trainingQueries.findBlank(athlete.id, date)).toBe(blank);
 	expect(await trainingQueries.findBlank(athlete.id, '2026-07-09')).toBeNull();
 });
+
+databaseTest('the Exercise Catalog starts with what the Athlete used last', async ({ harness }) => {
+	const [athlete, other] = [await harness.athlete(), await harness.athlete()];
+	const popular = await harness.catalogExercise('Popular');
+	const common = await harness.catalogExercise('Common');
+	const rare = await harness.catalogExercise('Rare');
+	const replaced = await harness.catalogExercise('Hack squat');
+	const names = async (id: AthleteId) =>
+		(await trainingQueries.listAvailableExercises(id)).map(({ name }) => name);
+	const created = await workoutBuilder.execute(athlete.id, {
+		type: 'create_prescription',
+		date: '2026-07-08'
+	});
+	if (!created.ok) throw new Error('Setup failed.');
+	for (const { id } of [rare, common, rare]) {
+		await workoutBuilder.execute(athlete.id, {
+			type: 'add_prescription_exercise',
+			prescriptionId: created.prescriptionId,
+			exerciseId: id
+		});
+	}
+	expect(await names(athlete.id)).toEqual(['Rare', 'Common', 'Popular', 'Hack squat']);
+	expect(await names(other.id)).toEqual(['Popular', 'Common', 'Rare', 'Hack squat']);
+
+	// Their own exercise takes the place of a Catalog Exercise with the same name.
+	await workoutBuilder.execute(athlete.id, {
+		type: 'create_custom_exercise',
+		prescriptionId: created.prescriptionId,
+		name: 'HACK  squat'
+	});
+	const listed = await trainingQueries.listAvailableExercises(athlete.id);
+	expect(listed.map(({ name }) => name)).toEqual(['HACK squat', 'Rare', 'Common', 'Popular']);
+	expect(listed.map(({ id }) => id)).not.toContain(replaced.id);
+	expect(popular.id).toBe(listed[3].id);
+});

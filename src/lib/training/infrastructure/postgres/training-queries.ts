@@ -5,7 +5,8 @@ import {
 	trainingSession,
 	workoutPrescription
 } from '$lib/server/db/schema';
-import { and, asc, count, desc, eq, exists, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, exists, isNull, max, notExists, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type {
 	CatalogEntry,
 	PrescriptionSummary,
@@ -148,12 +149,44 @@ export function trainingQueries(database: Database) {
 			return total;
 		},
 
+		/** What the Athlete used last comes first, then the shared catalog from popular to rare. */
 		async listAvailableExercises(athleteId: AthleteId): Promise<CatalogEntry[]> {
+			const own = alias(exercise, 'own');
+			const used = database
+				.select({
+					exerciseId: prescriptionExercise.exerciseId,
+					last: max(prescriptionExercise.id).as('last')
+				})
+				.from(prescriptionExercise)
+				.innerJoin(
+					workoutPrescription,
+					eq(workoutPrescription.id, prescriptionExercise.prescriptionId)
+				)
+				.where(eq(workoutPrescription.athleteId, athleteId))
+				.groupBy(prescriptionExercise.exerciseId)
+				.as('used');
 			return database
 				.select({ id: exercise.id, name: exercise.name, muscleGroup: exercise.muscleGroup })
 				.from(exercise)
-				.where(or(isNull(exercise.ownerId), eq(exercise.ownerId, athleteId)))
-				.orderBy(asc(exercise.name));
+				.leftJoin(used, eq(used.exerciseId, exercise.id))
+				.where(
+					or(
+						eq(exercise.ownerId, athleteId),
+						and(
+							isNull(exercise.ownerId),
+							// Two entries with one name would split the Athlete's history.
+							notExists(
+								database
+									.select({ id: own.id })
+									.from(own)
+									.where(
+										and(eq(own.ownerId, athleteId), eq(own.normalizedName, exercise.normalizedName))
+									)
+							)
+						)
+					)
+				)
+				.orderBy(sql`${used.last} desc nulls last`, asc(exercise.id));
 		},
 
 		/** Returns null when nothing matches or another Athlete owns it. */

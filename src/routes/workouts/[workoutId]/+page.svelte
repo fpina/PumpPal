@@ -16,6 +16,14 @@
 	const live = $derived(resolve('/workouts/[workoutId]/live', { workoutId: String(workout.id) }));
 	/** Without a set there is nothing to train yet. */
 	const canStart = $derived(workout.capabilities.canStart && setCount > 0);
+
+	let exerciseList: HTMLElement;
+	/** The next thing to do is to plan its sets. */
+	function showNewExercise() {
+		const added = exerciseList.querySelector<HTMLElement>(':scope > article:last-of-type');
+		added?.focus({ preventScroll: true });
+		added?.scrollIntoView({ behavior: 'smooth' });
+	}
 </script>
 
 <svelte:head><title>{title} · PumpPal</title></svelte:head>
@@ -60,14 +68,16 @@
 		</p>
 	{/if}
 
-	{#each workout.exercises as entry, index (entry.id)}
-		<PrescriptionExercise
-			{entry}
-			isLast={index === workout.exercises.length - 1}
-			{editable}
-			suggestion={data.suggestions[entry.exercise.id]}
-		/>
-	{/each}
+	<div class="space-y-6 empty:hidden" bind:this={exerciseList}>
+		{#each workout.exercises as entry, index (entry.id)}
+			<PrescriptionExercise
+				{entry}
+				isLast={index === workout.exercises.length - 1}
+				{editable}
+				suggestion={data.suggestions[entry.exercise.id]}
+			/>
+		{/each}
+	</div>
 
 	{#if editable}
 		<section>
@@ -77,6 +87,7 @@
 			<AddExercise
 				catalog={data.availableExercises}
 				knownExerciseCount={workout.exercises.length}
+				onadded={showNewExercise}
 			/>
 		</section>
 		{#if workout.exercises.length > 0}

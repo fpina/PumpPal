@@ -1,4 +1,4 @@
-import { createExercise, expect, newWorkout, test } from './fixtures';
+import { addExercise, expect, newWorkout, test } from './fixtures';
 
 test('an Athlete sees Previous Performance beside every set and how a result compares', async ({
 	page,
@@ -8,7 +8,7 @@ test('an Athlete sees Previous Performance beside every set and how a result com
 	await athlete.register({ name: 'Previous Performance Athlete', emailPrefix: 'previous' });
 
 	await newWorkout(page, { name: 'Squat day' });
-	await createExercise(page, 'Back squat', 'Legs');
+	await addExercise(page, 'Back squat');
 	const addSetForm = page
 		.locator('form')
 		.filter({ has: page.getByRole('button', { name: 'Add set' }) });

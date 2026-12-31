@@ -44,7 +44,7 @@
 	}
 </script>
 
-<article class="surface overflow-hidden" aria-labelledby={headingId}>
+<article class="surface overflow-hidden" aria-labelledby={headingId} tabindex="-1">
 	<header>
 		<div class="flex items-center gap-4">
 			<span
@@ -158,6 +158,11 @@
 </article>
 
 <style>
+	/* Clear of the site header when the page moves here. */
+	article {
+		scroll-margin-top: 6rem;
+		outline: none;
+	}
 	header {
 		display: flex;
 		flex-wrap: wrap;

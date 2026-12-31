@@ -1,4 +1,4 @@
-import { createExercise, expect, newWorkout, test } from './fixtures';
+import { addExercise, createExercise, expect, newWorkout, test } from './fixtures';
 
 test('an athlete can repeat a workout without duplicating submissions', async ({
 	page,
@@ -17,9 +17,9 @@ test('an athlete can repeat a workout without duplicating submissions', async ({
 	await expect(page.getByRole('heading', { name: warmupName })).toBeVisible();
 	await createExercise(page, exerciseName, 'Chest');
 	await expect(page.getByRole('heading', { name: exerciseName })).toBeVisible();
-	await page.getByLabel('Choose exercise').selectOption({ label: `${exerciseName} · Chest` });
-	await page.getByLabel('Notes — optional').fill('Three-second lowering phase');
-	await page.getByRole('button', { name: 'Add from Catalog' }).click();
+	await page.getByText('Add it with a note').click();
+	await page.getByLabel('Note for the next exercise').fill('Three-second lowering phase');
+	await addExercise(page, exerciseName);
 
 	const sourceExercise = page.locator('article').nth(2);
 	await sourceExercise.getByLabel('Reps').fill('8');
