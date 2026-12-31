@@ -1,8 +1,7 @@
 import type { SetPreviousPerformance, SetView } from '$lib/training/application/read-models';
 import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { tick } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import LiveSet from './LiveSet.svelte';
 
 const none = {
@@ -41,13 +40,11 @@ function lastTime(reps: number, weight: number | null, weightUnit: 'kg' | 'lb' =
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 
 describe('the next set', () => {
-	afterEach(() => vi.useRealTimers());
-
 	it('is done with one tap and says what is recorded', () => {
 		render(LiveSet, { props: { target: setView(), history: undefined, isNext: true } });
 		expect(button('Done · 8 × 60 kg')).toBeEnabled();
-		expect(screen.getByRole('article')).toHaveTextContent('1, next');
-		expect(screen.queryByRole('button', { name: /Activate/ })).not.toBeInTheDocument();
+		expect(screen.getByRole('article')).toHaveTextContent('Set 1, next');
+		expect(screen.queryByRole('button', { name: /Do now/ })).not.toBeInTheDocument();
 	});
 
 	it('is nudged without typing, in steps that suit the unit', async () => {
@@ -71,15 +68,11 @@ describe('the next set', () => {
 		expect(screen.getByLabelText('Load')).toHaveValue(2.5);
 	});
 
-	it('ignores the second half of a double tap on the set before it', async () => {
-		vi.useFakeTimers();
-		const props = { target: setView(), history: undefined };
-		const { rerender } = render(LiveSet, { props: { ...props, isNext: false } });
-		await rerender({ ...props, isNext: true });
+	it('takes no tap while the page is settling', () => {
+		const props = { target: setView(), history: undefined, isNext: true, settling: true };
+		render(LiveSet, { props });
 		expect(button(/^Done/)).toBeDisabled();
-		vi.advanceTimersByTime(1_000);
-		await tick();
-		expect(button(/^Done/)).toBeEnabled();
+		expect(button('Skip Set Target')).toBeDisabled();
 	});
 
 	it('follows a target that changed elsewhere until the Athlete edits it', async () => {
@@ -173,18 +166,14 @@ describe('a suggested target', () => {
 });
 
 it.each([
-	['planned', 'Activate Set Target'],
-	['skipped', 'Restore & start']
-] as const)('says that a set is %s and how to start it', (state, action) => {
-	render(LiveSet, {
-		props: {
-			target: setView({ state }),
-			history: undefined
-		}
-	});
-	expect(screen.getByRole('article')).toHaveTextContent(`1, ${state}`);
-	expect(screen.getByRole('button', { name: action })).toBeEnabled();
+	['planned', 'Do now'],
+	['skipped', 'Skipped Restore']
+] as const)('takes one line for a %s set, which one tap opens', (state, action) => {
+	render(LiveSet, { props: { target: setView({ state }), history: lastTime(8, 55) } });
+	expect(button(`Set 1, ${state} 8 × 60 kg ${action}`)).toBeEnabled();
+	expect(screen.getAllByRole('button')).toHaveLength(1);
 	expect(screen.queryByLabelText('Reps')).not.toBeInTheDocument();
+	expect(screen.queryByText('Last time')).not.toBeInTheDocument();
 });
 
 it('offers to undo the set that was recorded last', () => {

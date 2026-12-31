@@ -108,7 +108,10 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 		await page.reload({ waitUntil: 'networkidle' });
 		await page.route(PAGE_DATA, () => {});
 		const refresh = page.waitForRequest(PAGE_DATA);
-		await liveSet.nth(2).getByRole('button', { name: 'Activate Set Target' }).click();
+		await liveSet
+			.nth(2)
+			.getByRole('button', { name: /Do now/ })
+			.click();
 		await refresh;
 		await expect(busy).toHaveCount(1);
 		await page.clock.runFor(15_000);

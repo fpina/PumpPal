@@ -8,6 +8,7 @@
 	import LiveSet from '$lib/workouts/LiveSet.svelte';
 	import RestTimer from '$lib/workouts/RestTimer.svelte';
 	import { SessionClock } from '$lib/workouts/session-clock.svelte';
+	import { untrack } from 'svelte';
 
 	let { data, form } = $props();
 
@@ -34,6 +35,22 @@
 			setTargetId: target.id,
 			description: `${exerciseName}, set ${target.setNumber}, ${formatSetPerformance(target)}`
 		};
+	});
+	const DOUBLE_TAP_MS = 1_000;
+	/**
+	 * When the set to do changes, one set closes and another opens. For a moment, the second half of a
+	 * double tap would land on whatever moved under the finger.
+	 */
+	let settling = $state(false);
+	// On its own, so that a refresh that leaves the set to do unchanged does not cut this short.
+	const nextId = $derived(upNext?.setTargetId);
+	let settledOn = untrack(() => nextId);
+	$effect(() => {
+		if (nextId === settledOn) return;
+		settledOn = nextId;
+		settling = true;
+		const timeout = setTimeout(() => (settling = false), DOUBLE_TAP_MS);
+		return () => clearTimeout(timeout);
 	});
 	/** The set that the last submission was about, when it is still here to say so. */
 	const rejectedSetId = $derived.by(() => {
@@ -130,7 +147,8 @@
 							<LiveSet
 								{target}
 								history={data.performance?.sets[target.id]}
-								isNext={target.id === upNext?.setTargetId}
+								isNext={target.id === nextId}
+								{settling}
 								advice={suggestion && { entry, suggestion }}
 								problem={target.id === rejectedSetId ? form?.message : undefined}
 							/>

@@ -111,7 +111,10 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 	await expect(page.locator('.live-set').first().getByText('9 × 102.5 kg')).toBeVisible();
 	await expect(page.getByRole('button', { name: /^Undo/ })).toHaveCount(0);
 	await expect(
-		page.locator('.live-set').first().getByRole('button', { name: 'Activate Set Target' })
+		page
+			.locator('.live-set')
+			.first()
+			.getByRole('button', { name: /Do now/ })
 	).toHaveCount(0);
 	await page.getByRole('button', { name: 'Finish Training Session' }).click();
 	await page.getByRole('button', { name: 'Finish now' }).click();
