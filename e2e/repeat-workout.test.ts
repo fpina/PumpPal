@@ -23,7 +23,7 @@ test('an athlete can repeat a workout without duplicating submissions', async ({
 
 	const sourceExercise = page.locator('article').nth(2);
 	await addSets(sourceExercise, { reps: 8, weight: 70, rest: 90 });
-	await expect(sourceExercise.getByText('Set Target: 8 reps · 70 kg')).toBeVisible();
+	await expect(sourceExercise.getByText('8 × 70 kg')).toBeVisible();
 
 	const workoutId = sourceUrl.split('/').at(-1)!;
 	const repeatDate = await page.getByLabel('Repeat on').inputValue();
@@ -38,8 +38,8 @@ test('an athlete can repeat a workout without duplicating submissions', async ({
 	await expect(page.getByText('Keep one rep in reserve')).toBeVisible();
 	await expect(page.getByText('Three-second lowering phase')).toBeVisible();
 	await expect(page.locator('article h3')).toHaveText([warmupName, exerciseName, exerciseName]);
-	await expect(page.getByText('Planned', { exact: true })).toBeVisible();
-	await expect(page.getByText('Set Target: 8 reps · 70 kg')).toBeVisible();
+	await expect(page.getByText(/^Did /)).toHaveCount(0);
+	await expect(page.getByText('8 × 70 kg')).toBeVisible();
 	const repeatedUrl = page.url();
 
 	await page.getByRole('button', { name: 'Start training' }).click();
@@ -47,20 +47,19 @@ test('an athlete can repeat a workout without duplicating submissions', async ({
 	await liveSet.getByLabel('Reps').fill('9');
 	await liveSet.getByLabel('Load').fill('70');
 	await liveSet.getByRole('button', { name: /^Done/ }).click();
-	await page.getByRole('button', { name: 'Finish Training Session' }).click();
+	await page.getByRole('button', { name: 'Finish workout' }).click();
 	await page.getByRole('button', { name: 'Finish now' }).click();
 
 	await page.goto(repeatedUrl);
 	const repeatedExercise = page.locator('article').nth(2);
-	await expect(repeatedExercise.getByText('Complete', { exact: true })).toBeVisible();
-	await expect(repeatedExercise.getByText('Set Target: 8 reps · 70 kg')).toBeVisible();
-	await expect(repeatedExercise.getByText('Set Result: 9 reps · 70 kg')).toBeVisible();
+	await expect(repeatedExercise.getByText('done', { exact: true })).toBeVisible();
+	await expect(repeatedExercise.getByText('8 × 70 kg')).toBeVisible();
+	await expect(repeatedExercise.getByText('Did 9 × 70 kg')).toBeVisible();
 
 	await page.goto(sourceUrl);
 	const unchangedSourceExercise = page.locator('article').nth(2);
-	await expect(unchangedSourceExercise.getByText('Set Target: 8 reps · 70 kg')).toBeVisible();
-	await expect(unchangedSourceExercise.getByText('Planned', { exact: true })).toBeVisible();
-	await expect(unchangedSourceExercise.getByText('Set Result: —')).toBeVisible();
+	await expect(unchangedSourceExercise.getByText('8 × 70 kg')).toBeVisible();
+	await expect(unchangedSourceExercise.getByText(/^Did /)).toHaveCount(0);
 
 	await page.goto('/');
 	await expect(page.getByRole('link', { name: 'Repeatable push day' })).toHaveCount(2);
@@ -105,9 +104,9 @@ test('an athlete trains the last workout again with one tap', async ({ page, ath
 	await expect(page.getByRole('link', { name: /Push day.*Resume/ })).toBeVisible();
 	await expect(trainAgain).toHaveCount(0);
 	await page.getByRole('link', { name: /Push day.*Resume/ }).click();
-	await page.getByRole('button', { name: 'Finish Training Session' }).click();
+	await page.getByRole('button', { name: 'Finish workout' }).click();
 	await page.getByRole('button', { name: 'Finish now' }).click();
-	await expect(page.getByText('Session locked.')).toBeVisible();
+	await expect(page.getByText('Workout finished.')).toBeVisible();
 
 	// The server repeats and starts the workout, but its answer never arrives.
 	await page.goto('/');

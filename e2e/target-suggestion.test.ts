@@ -17,26 +17,26 @@ test('an Athlete gets a suggested target after two good sessions and accepts it'
 		await page.getByRole('button', { name: 'Start training' }).click();
 		await page.getByRole('button', { name: /^Done/ }).click();
 		await expect(page.getByText('1 / 1 sets complete')).toBeVisible();
-		await page.getByRole('button', { name: 'Finish Training Session' }).click();
+		await page.getByRole('button', { name: 'Finish workout' }).click();
 		await page.getByRole('button', { name: 'Finish now' }).click();
 		await page.getByRole('link', { name: '← Workout details' }).click();
 		await page.getByRole('button', { name: 'Repeat workout' }).click();
-		await expect(page.getByText('Set Result: —')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Start training' })).toBeVisible();
 	}
 
 	await expect(page.getByText('All target reps completed twice at 100 kg.')).toBeVisible();
-	await expect(page.getByText('Set Target: 8 reps · 100 kg')).toBeVisible();
+	await expect(page.getByText('8 × 100 kg')).toBeVisible();
 	await page.getByRole('button', { name: 'Use for 1 set' }).click();
-	await expect(page.getByText('Set Target: 8 reps · 102.5 kg')).toBeVisible();
+	await expect(page.getByText('8 × 102.5 kg')).toBeVisible();
 	await expect(page.getByText('Already your target')).toBeVisible();
 
 	// "Train again" skips the plan, so the next suggestion waits at the set itself.
 	const train = async (done: string) => {
 		await page.getByRole('button', { name: done }).click();
 		await expect(page.getByText('1 / 1 sets complete')).toBeVisible();
-		await page.getByRole('button', { name: 'Finish Training Session' }).click();
+		await page.getByRole('button', { name: 'Finish workout' }).click();
 		await page.getByRole('button', { name: 'Finish now' }).click();
-		await expect(page.getByText('Session locked.')).toBeVisible();
+		await expect(page.getByText('Workout finished.')).toBeVisible();
 		await page.goto('/');
 		await page.getByRole('button', { name: /^Train again/ }).click();
 	};

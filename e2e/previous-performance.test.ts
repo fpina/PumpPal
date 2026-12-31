@@ -23,12 +23,12 @@ test('an Athlete sees Previous Performance beside every set and how a result com
 	await firstSet.getByRole('button', { name: /^Done/ }).click();
 	await expect(page.getByText('1 / 2 sets complete')).toBeVisible();
 	await expect(page.getByText(/New best/)).toHaveCount(0);
-	await page.getByRole('button', { name: 'Finish Training Session' }).click();
+	await page.getByRole('button', { name: 'Finish workout' }).click();
 	await page.getByRole('button', { name: 'Finish now' }).click();
 	await page.getByRole('link', { name: '← Workout details' }).click();
 
 	await page.getByRole('button', { name: 'Repeat workout' }).click();
-	await expect(page.getByText('Set Result: —')).toHaveCount(2);
+	await expect(page.getByText('8 × 100 kg', { exact: true })).toHaveCount(2);
 	await startTraining();
 	await expect(page.getByText(/^Last trained /)).toBeVisible();
 	await expect(firstSet.locator('.last-time')).toContainText('8 × 100 kg');

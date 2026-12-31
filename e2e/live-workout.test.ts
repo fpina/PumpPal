@@ -53,7 +53,7 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 	await secondSet.getByRole('button', { name: '1 rep more' }).click();
 	await secondSet.getByRole('button', { name: '2.5 kg less' }).click();
 	await expect(secondSet.getByRole('button', { name: 'Done · 7 × 102.5 kg' })).toBeVisible();
-	await secondSet.getByRole('button', { name: 'Skip Set Target' }).click();
+	await secondSet.getByRole('button', { name: 'Skip set' }).click();
 	await expect(secondSet.getByText('Skipped', { exact: true })).toBeVisible();
 
 	await page.goto('/');
@@ -62,10 +62,10 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 	await page.goto(detailUrl);
 	await expect(page.getByRole('link', { name: 'Resume training' })).toBeVisible();
 	await page.getByRole('link', { name: 'Resume training' }).click();
-	await page.getByRole('button', { name: 'Finish Training Session' }).click();
+	await page.getByRole('button', { name: 'Finish workout' }).click();
 	await page.getByRole('button', { name: 'Finish now' }).click();
-	await expect(page.getByRole('heading', { name: 'Session locked.' })).toBeVisible();
-	await expect(page.getByText('1 Training Segment')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Workout finished.' })).toBeVisible();
+	await expect(page.getByText(/^Trained in/)).toHaveCount(0);
 
 	const actionHeaders = {
 		accept: 'application/json',
@@ -88,8 +88,8 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 	});
 	expect(await lockedDelete.json()).toMatchObject({ type: 'failure', status: 409 });
 
-	await page.getByRole('button', { name: 'Reopen Training Session' }).click();
-	await expect(page.getByRole('button', { name: 'Finish Training Session' })).toBeVisible();
+	await page.getByRole('button', { name: 'Continue this workout' }).click();
+	await expect(page.getByRole('button', { name: 'Finish workout' })).toBeVisible();
 	await expect(page.locator('.live-set').first().getByText('9 × 102.5 kg')).toBeVisible();
 	await expect(page.getByRole('button', { name: /^Undo/ })).toHaveCount(0);
 	await expect(
@@ -98,14 +98,14 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 			.first()
 			.getByRole('button', { name: /Do now/ })
 	).toHaveCount(0);
-	await page.getByRole('button', { name: 'Finish Training Session' }).click();
+	await page.getByRole('button', { name: 'Finish workout' }).click();
 	await page.getByRole('button', { name: 'Finish now' }).click();
-	await expect(page.getByText('2 Training Segments')).toBeVisible();
+	await expect(page.getByText('Trained in 2 parts')).toBeVisible();
 	await page.goto(detailUrl);
-	await expect(page.getByText('Set Target: 8 reps · 100 kg')).toBeVisible();
-	await expect(page.getByText('Set Result: 9 reps · 102.5 kg')).toBeVisible();
+	await expect(page.getByText('8 × 100 kg')).toBeVisible();
+	await expect(page.getByText('Did 9 × 102.5 kg')).toBeVisible();
 
 	await page.getByRole('button', { name: 'Repeat workout' }).click();
-	await expect(page.getByText('Set Target: 8 reps · 100 kg')).toBeVisible();
-	await expect(page.getByText('Set Result: —')).toBeVisible();
+	await expect(page.getByText('8 × 100 kg')).toBeVisible();
+	await expect(page.getByText(/^Did /)).toHaveCount(0);
 });

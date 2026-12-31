@@ -14,6 +14,7 @@
 	import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
 	import { untrack } from 'svelte';
 	import ActionForm from './ActionForm.svelte';
+	import { setStateLabels } from './set-state-labels';
 	import LiveSuggestion from './LiveSuggestion.svelte';
 	import Stepper from './Stepper.svelte';
 
@@ -88,7 +89,9 @@
 </script>
 
 {#snippet setNumber()}
-	<span class="sr-only">{`Set ${target.setNumber}, ${isNext ? 'next' : target.state}`}</span>
+	<span class="sr-only"
+		>{`Set ${target.setNumber}, ${isNext ? 'next' : setStateLabels[target.state]}`}</span
+	>
 	<span class="set-number" aria-hidden="true">{target.setNumber}</span>
 {/snippet}
 
@@ -106,7 +109,7 @@
 				{/if}
 			</div>
 			<div>
-				<span>Set Target</span>
+				<span>Target</span>
 				<strong>{targetText}</strong>
 				<small>{target.restSeconds ? `${target.restSeconds}s rest` : 'No rest'}</small>
 			</div>
@@ -186,7 +189,7 @@
 
 	{#if isNext && target.capabilities.canSkip}
 		<ActionForm action="?/skipSetTarget" fields={{ setId: target.id }} class="skip">
-			<button type="submit" class="button-ghost" disabled={settling}>Skip Set Target</button>
+			<button type="submit" class="button-ghost" disabled={settling}>Skip set</button>
 		</ActionForm>
 	{/if}
 </article>

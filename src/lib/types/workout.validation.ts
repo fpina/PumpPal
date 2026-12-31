@@ -25,7 +25,7 @@ export const createWorkoutSchema = workoutDetails.pick({ date: true }).extend({
 });
 
 export const updateWorkoutSchema = workoutDetails.extend({
-	workoutId: z.coerce.number().int().positive('Workout Prescription is required.')
+	workoutId: z.coerce.number().int().positive('Workout is required.')
 });
 
 const optional = (number: z.ZodCoercedNumber) =>
@@ -73,7 +73,7 @@ export const createExerciseSchema = z.object({
 });
 
 const setTarget = z.object({
-	workoutExerciseId: z.coerce.number().int().positive('Prescription Exercise is required.'),
+	workoutExerciseId: z.coerce.number().int().positive('Exercise is required.'),
 	reps,
 	weight: load,
 	weightUnit: z.enum(['kg', 'lb']),
@@ -104,7 +104,7 @@ export const updateSetSchema = setTarget.extend({
 });
 
 export const workoutExerciseMutationSchema = z.object({
-	workoutExerciseId: z.coerce.number().int().positive('Prescription Exercise is required.')
+	workoutExerciseId: z.coerce.number().int().positive('Exercise is required.')
 });
 
 export const moveExerciseSchema = workoutExerciseMutationSchema.extend({
@@ -116,7 +116,7 @@ export const setMutationSchema = z.object({
 });
 
 export const workoutMutationSchema = z.object({
-	workoutId: z.coerce.number().int().positive('Workout Prescription is required.')
+	workoutId: z.coerce.number().int().positive('Workout is required.')
 });
 
 export const repeatWorkoutSchema = workoutMutationSchema.extend({

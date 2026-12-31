@@ -63,7 +63,7 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 		await addSet.click();
 		await expect(sets).toHaveCount(3);
 		await expect(page.getByRole('alert')).toContainText('The sets have changed');
-		await expect(sets.nth(2)).toContainText('5 reps');
+		await expect(sets.nth(2)).toContainText('5 × ');
 	});
 
 	await test.step('adding from the catalog again after a lost answer adds it once', async () => {
@@ -133,7 +133,7 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 		await staleTab.getByLabel('Reps').fill('3');
 		await staleTab.getByRole('button', { name: /^Done/ }).click();
 		const staleSet = staleTab.locator('.live-set').nth(2);
-		await expect(staleSet.getByRole('alert')).toContainText('already has a Set Result');
+		await expect(staleSet.getByRole('alert')).toContainText('already recorded');
 		await expect(staleTab.getByRole('alert')).toHaveCount(1);
 		await expect(staleSet).toContainText('5 × 100 kg');
 	});

@@ -72,7 +72,7 @@ describe('the next set', () => {
 		const props = { target: setView(), history: undefined, isNext: true, settling: true };
 		render(LiveSet, { props });
 		expect(button(/^Done/)).toBeDisabled();
-		expect(button('Skip Set Target')).toBeDisabled();
+		expect(button('Skip set')).toBeDisabled();
 	});
 
 	it('follows a target that changed elsewhere until the Athlete edits it', async () => {
@@ -166,11 +166,11 @@ describe('a suggested target', () => {
 });
 
 it.each([
-	['planned', 'Do now'],
-	['skipped', 'Skipped Restore']
-] as const)('takes one line for a %s set, which one tap opens', (state, action) => {
+	['planned', 'to do', 'Do now'],
+	['skipped', 'skipped', 'Skipped Restore']
+] as const)('takes one line for a %s set, which one tap opens', (state, label, action) => {
 	render(LiveSet, { props: { target: setView({ state }), history: lastTime(8, 55) } });
-	expect(button(`Set 1, ${state} 8 × 60 kg ${action}`)).toBeEnabled();
+	expect(button(`Set 1, ${label} 8 × 60 kg ${action}`)).toBeEnabled();
 	expect(screen.getAllByRole('button')).toHaveLength(1);
 	expect(screen.queryByLabelText('Reps')).not.toBeInTheDocument();
 	expect(screen.queryByText('Last time')).not.toBeInTheDocument();

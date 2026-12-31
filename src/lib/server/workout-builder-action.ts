@@ -95,8 +95,8 @@ export const setWorkingTargetAction = (done: string) =>
 		}),
 		messages: {
 			invalid: 'Check the target.',
-			notFound: 'Prescription Exercise not found.',
-			invalidTransition: 'These Set Targets can no longer be edited.',
+			notFound: 'That exercise is no longer in this workout.',
+			invalidTransition: 'These sets can no longer be edited.',
 			operational: 'Could not use that target. Please try again.',
 			done
 		}

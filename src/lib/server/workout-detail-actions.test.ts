@@ -44,7 +44,7 @@ describe('workout detail actions', () => {
 
 		expect(result).toMatchObject({
 			status: 404,
-			data: { message: 'Prescription Exercise not found.' }
+			data: { message: 'That exercise is no longer in this workout.' }
 		});
 		expect(operationalLog).not.toHaveBeenCalled();
 	});
@@ -94,7 +94,7 @@ describe('workout detail actions', () => {
 
 		expect(result).toMatchObject({
 			status: 409,
-			data: { message: 'Finished Workout Prescriptions cannot be edited.' }
+			data: { message: 'You have finished this workout, so its plan can no longer change.' }
 		});
 		expect(operationalLog).not.toHaveBeenCalled();
 	});

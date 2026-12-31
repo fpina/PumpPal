@@ -13,9 +13,9 @@ test('an Athlete sees training add up and drills into an exercise', async ({ pag
 	await page.getByRole('button', { name: 'Start training' }).click();
 	await page.getByRole('button', { name: /^Done/ }).click();
 	await expect(page.getByText('1 / 1 sets complete')).toBeVisible();
-	await page.getByRole('button', { name: 'Finish Training Session' }).click();
+	await page.getByRole('button', { name: 'Finish workout' }).click();
 	await page.getByRole('button', { name: 'Finish now' }).click();
-	await expect(page.getByRole('heading', { name: 'Session locked.' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Workout finished.' })).toBeVisible();
 
 	await page.getByRole('link', { name: 'Progress' }).click();
 	const card = (name: string) => page.locator('dl.cards > div').filter({ hasText: name });

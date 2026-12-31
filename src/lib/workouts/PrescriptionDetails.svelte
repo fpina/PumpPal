@@ -39,7 +39,7 @@
 						{#if rejection?.errors?.name}<p class="field-error">{rejection.errors.name[0]}</p>{/if}
 					</div>
 					<div>
-						<label for="workout-date" class="field-label">Workout Date</label>
+						<label for="workout-date" class="field-label">Date</label>
 						<input
 							id="workout-date"
 							type="date"

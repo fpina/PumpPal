@@ -39,7 +39,7 @@
 						Built by<br /><span class="text-[#c8ff3d]">the work.</span>
 					</h1>
 					<p class="mt-5 max-w-lg text-base leading-7 text-[#9bada4]">
-						Every rep counts. Track your sessions, build momentum, and make your progress impossible
+						Every rep counts. Track your workouts, build momentum, and make your progress impossible
 						to ignore.
 					</p>
 				</div>
@@ -55,7 +55,7 @@
 			<div>
 				<p class="eyebrow">Your history</p>
 				<h2 class="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">
-					Recent sessions
+					Recent workouts
 				</h2>
 			</div>
 			{#if data.total > 0}<p class="m-0 text-sm font-bold text-[#82958c]">
@@ -98,11 +98,11 @@
 							</h3>
 							{#if workout.notes}<p class="mt-3 line-clamp-2 text-sm leading-6 text-[#82958c]">
 									{workout.notes}
-								</p>{:else}<p class="mt-3 text-sm text-[#52665c]">No session notes</p>{/if}
+								</p>{/if}
 							<div
 								class="mt-6 flex items-center justify-between border-t border-white/6 pt-4 text-xs font-bold text-[#70847a]"
 							>
-								<span>View session</span><span
+								<span>Open</span><span
 									class="text-[#c8ff3d] transition-transform group-hover:translate-x-1">→</span
 								>
 							</div>

@@ -197,8 +197,7 @@ it('offers nothing that the Workout Prescription no longer allows', () => {
 		sets: [setView({ state: 'skipped', capabilities: frozen })]
 	});
 	expect(screen.queryAllByRole('button')).toHaveLength(0);
-	expect(screen.getByText('Skipped')).toBeVisible();
-	expect(screen.getByText('Locked')).toBeVisible();
+	expect(screen.getByText('skipped')).toBeVisible();
 });
 
 it('moves an exercise to the neighbouring position', async () => {

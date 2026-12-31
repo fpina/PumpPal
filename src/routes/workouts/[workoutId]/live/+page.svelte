@@ -62,7 +62,7 @@
 	const finishConsequence = $derived(
 		(openCount > 0
 			? `${openCount} ${openCount === 1 ? 'set has' : 'sets have'} no result yet. `
-			: '') + 'Editing is locked until you reopen the session.'
+			: '') + 'You can continue this workout later, but its plan stays as it is.'
 	);
 </script>
 
@@ -79,7 +79,7 @@
 				<h1>{workoutTitle(workout)}</h1>
 			</div>
 			<div class="session-clock" role="timer" aria-label={`Workout duration ${clock.elapsed}`}>
-				<span>Session</span><strong>{clock.elapsed}</strong>
+				<span>Time</span><strong>{clock.elapsed}</strong>
 			</div>
 		</div>
 		<div class="progress-track" aria-hidden="true">
@@ -98,26 +98,23 @@
 		<section class="start-card surface sport-stripe">
 			<p class="eyebrow">Ready when you are</p>
 			<h2>Start strong.</h2>
-			<p>Your targets are set. Starting records the session time and unlocks set tracking.</p>
+			<p>Starting runs the clock, and you record each set with one tap.</p>
 			<ActionForm action="?/start" fields={{ workoutId: workout.id }}>
 				<button type="submit" class="button-primary">Start training</button>
 			</ActionForm>
 		</section>
 	{:else if workout.capabilities.canReopen}
 		<section class="start-card surface">
-			<p class="eyebrow">Training Session finished</p>
-			<h2>Session locked.</h2>
+			<p class="eyebrow">Well done</p>
+			<h2>Workout finished.</h2>
 			<p>
 				Finished in {clock.elapsed} with {completedCount} completed {completedCount === 1
 					? 'set'
 					: 'sets'}.
 			</p>
-			<p>
-				{workout.segmentCount}
-				{workout.segmentCount === 1 ? 'Training Segment' : 'Training Segments'}
-			</p>
+			{#if workout.segmentCount > 1}<p>Trained in {workout.segmentCount} parts.</p>{/if}
 			<ActionForm action="?/reopen" fields={{ workoutId: workout.id }}>
-				<button type="submit" class="button-secondary">Reopen Training Session</button>
+				<button type="submit" class="button-secondary">Continue this workout</button>
 			</ActionForm>
 		</section>
 	{:else}
@@ -162,12 +159,12 @@
 				<ConfirmForm
 					action="?/finish"
 					fields={{ workoutId: workout.id }}
-					question="Finish this session?"
+					question="Finish this workout?"
 					consequence={finishConsequence}
 					confirmLabel="Finish now"
 					class="finish"
 				>
-					Finish Training Session
+					Finish workout
 				</ConfirmForm>
 			</div>
 		{/if}
