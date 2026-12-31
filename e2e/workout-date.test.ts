@@ -1,4 +1,4 @@
-import { createExercise, expect, newWorkout, test } from './fixtures';
+import { addSets, createExercise, expect, newWorkout, test } from './fixtures';
 
 test.use({ timezoneId: 'Pacific/Kiritimati' });
 
@@ -35,8 +35,7 @@ test('an Athlete can create, edit, and repeat an exact Workout Date in UTC+14', 
 	await expect(page.getByText('November 1, 2026')).toBeVisible();
 
 	await createExercise(page, `Squat ${suffix}`);
-	await page.getByLabel('Reps').fill('5');
-	await page.getByRole('button', { name: 'Add set' }).click();
+	await addSets(page, { reps: 5 });
 	await page.getByLabel('Repeat on').fill('2027-01-02');
 	await page.getByRole('button', { name: 'Repeat workout' }).click();
 	await expect(page.getByLabel('Workout Date')).toHaveValue('2027-01-02');

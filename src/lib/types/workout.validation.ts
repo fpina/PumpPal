@@ -74,26 +74,33 @@ export const createExerciseSchema = z.object({
 
 const setTarget = z.object({
 	workoutExerciseId: z.coerce.number().int().positive('Prescription Exercise is required.'),
-	setNumber: z.coerce.number().int().positive('Set number must be positive.'),
 	reps,
 	weight: load,
 	weightUnit: z.enum(['kg', 'lb']),
 	restTimeSeconds: rest
 });
 
+const setCount = z.coerce
+	.number()
+	.int('Sets must be a whole number.')
+	.min(1, 'Add at least one set.')
+	.max(20, 'Add up to 20 sets at a time.');
+
 export const addSetSchema = setTarget.extend({
-	knownSetCount: z.coerce.number().int().min(0)
+	knownSetCount: z.coerce.number().int().min(0),
+	setCount
 });
 
 export const workingTargetSchema = setTarget
 	.pick({ workoutExerciseId: true, weight: true, weightUnit: true })
 	.extend({
 		reps: reps.min(1, 'Aim for at least one rep.'),
-		setCount: z.coerce.number().int().min(1).max(20)
+		setCount
 	});
 
 export const updateSetSchema = setTarget.extend({
-	setId: z.coerce.number().int().positive('Set is required.')
+	setId: z.coerce.number().int().positive('Set is required.'),
+	setNumber: z.coerce.number().int().positive('Set number must be positive.')
 });
 
 export const workoutExerciseMutationSchema = z.object({

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ExerciseView } from '$lib/training/application/read-models';
+	import type { ExerciseView, SetDefaults } from '$lib/training/application/read-models';
 	import type { SetPerformance } from '$lib/training/domain/set-performance';
 	import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
 	import ActionForm from './ActionForm.svelte';
@@ -15,9 +15,11 @@
 		editable: boolean;
 		/** Absent once the Training Session has started. */
 		suggestion?: TargetSuggestion;
+		/** For an exercise that has no set to start from. */
+		setDefaults?: SetDefaults | null;
 	}
 
-	let { entry, isLast, editable, suggestion }: Props = $props();
+	let { entry, isLast, editable, suggestion, setDefaults }: Props = $props();
 	const headingId = $props.id();
 
 	const stateLabels = {
@@ -27,15 +29,15 @@
 		skipped: 'Skipped'
 	};
 
-	/** Most sets repeat the one before, so the next one starts from it. */
+	/** Most sets repeat the one before, so the next ones start from it. */
 	const nextTarget = $derived.by(() => {
 		const last = entry.sets.at(-1);
 		return {
-			setNumber: String(entry.sets.length + 1),
+			setCount: last ? '1' : '3',
 			reps: String(last?.reps ?? ''),
 			weight: String(last?.weight ?? ''),
-			weightUnit: last?.weightUnit ?? 'kg',
-			restTimeSeconds: String(last?.restSeconds ?? '')
+			weightUnit: (last ?? setDefaults)?.weightUnit ?? 'kg',
+			restTimeSeconds: String((last ?? setDefaults)?.restSeconds ?? '')
 		};
 	});
 
@@ -131,7 +133,7 @@
 			</ol>
 		{:else}
 			<p class="surface-soft m-0 p-4 text-center text-sm text-[#8da097]">
-				No sets logged. Make the first one count.
+				No sets yet. Say how many below.
 			</p>
 		{/if}
 
@@ -146,11 +148,14 @@
 					<!-- A new set brings fresh fields, because a reset goes back to what was first rendered. -->
 					{#key entry.sets.length}
 						<SetTargetFields
-							values={{ ...nextTarget, ...rejection?.values, setNumber: nextTarget.setNumber }}
+							adding
+							values={{ ...nextTarget, ...rejection?.values }}
 							errors={rejection?.errors}
 						/>
 					{/key}
-					<button type="submit" class="button-primary !min-h-11 self-end !py-2">Add set</button>
+					<button type="submit" class="button-primary !min-h-11 self-end !py-2"
+						>{entry.sets.length === 0 ? 'Add sets' : 'Add set'}</button
+					>
 				{/snippet}
 			</ActionForm>
 		{/if}

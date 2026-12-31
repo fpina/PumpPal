@@ -1,4 +1,4 @@
-import { addExercise, expect, newWorkout, test } from './fixtures';
+import { addSets, addExercise, expect, newWorkout, test } from './fixtures';
 
 test('an Athlete sees Previous Performance beside every set and how a result compares', async ({
 	page,
@@ -9,15 +9,7 @@ test('an Athlete sees Previous Performance beside every set and how a result com
 
 	await newWorkout(page, { name: 'Squat day' });
 	await addExercise(page, 'Back squat');
-	const addSetForm = page
-		.locator('form')
-		.filter({ has: page.getByRole('button', { name: 'Add set' }) });
-	for (const setNumber of [1, 2]) {
-		await addSetForm.getByLabel('Reps').fill('8');
-		await addSetForm.getByLabel('Weight').fill('100');
-		await addSetForm.getByRole('button', { name: 'Add set' }).click();
-		await expect(page.locator('.sets li')).toHaveCount(setNumber);
-	}
+	await addSets(page, { sets: 2, reps: 8, weight: 100 });
 
 	const firstSet = page.locator('.live-set').first();
 	const secondSet = page.locator('.live-set').nth(1);

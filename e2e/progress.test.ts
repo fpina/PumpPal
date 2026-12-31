@@ -1,4 +1,4 @@
-import { addExercise, expect, newWorkout, test } from './fixtures';
+import { addSets, addExercise, expect, newWorkout, test } from './fixtures';
 
 test('an Athlete sees training add up and drills into an exercise', async ({ page, athlete }) => {
 	test.setTimeout(60_000);
@@ -9,10 +9,7 @@ test('an Athlete sees training add up and drills into an exercise', async ({ pag
 
 	await newWorkout(page);
 	await addExercise(page, 'Back squat');
-	await page.getByLabel('Reps').fill('10');
-	await page.getByLabel('Weight').fill('100');
-	await page.getByRole('button', { name: 'Add set' }).click();
-	await expect(page.locator('.sets li')).toHaveCount(1);
+	await addSets(page, { reps: 10, weight: 100 });
 	await page.getByRole('button', { name: 'Start training' }).click();
 	await page.getByRole('button', { name: /^Done/ }).click();
 	await expect(page.getByText('1 / 1 sets complete')).toBeVisible();

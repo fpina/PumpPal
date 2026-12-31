@@ -547,7 +547,7 @@ describe('Workout Builder', () => {
 				type: 'add_set_target',
 				prescriptionExerciseId: added.prescriptionExerciseId,
 				knownSetCount: 0,
-				setNumber: 1,
+				setCount: 3,
 				reps: 8,
 				weight: 72.5
 			} as const;
@@ -563,7 +563,8 @@ describe('Workout Builder', () => {
 			});
 			const stored = await trainingQueries.get(athlete.id, prescriptionId);
 			expect(stored?.exercises).toHaveLength(1);
-			expect(stored?.exercises[0].sets).toHaveLength(1);
+			expect(stored?.exercises[0].sets).toHaveLength(3);
+			expect(first).toMatchObject({ setTargetId: stored?.exercises[0].sets[0].id });
 		}
 	);
 

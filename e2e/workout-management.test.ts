@@ -1,4 +1,4 @@
-import { createExercise, expect, newWorkout, test } from './fixtures';
+import { addSets, createExercise, expect, newWorkout, test } from './fixtures';
 
 test('an athlete can edit and delete their workout log while other users cannot access it', async ({
 	page,
@@ -14,10 +14,7 @@ test('an athlete can edit and delete their workout log while other users cannot 
 	await createExercise(page, `Incline press ${suffix}`, 'Chest');
 	await expect(page.getByRole('heading', { name: `Incline press ${suffix}` })).toBeVisible();
 
-	await page.getByLabel('Reps').fill('8');
-	await page.getByLabel('Weight').fill('70');
-	await page.getByLabel('Rest').fill('90');
-	await page.getByRole('button', { name: 'Add set' }).click();
+	await addSets(page, { reps: 8, weight: 70, rest: 90 });
 	await expect(page.getByText('Set Target: 8 reps · 70 kg')).toBeVisible();
 
 	const otherTab = await page.context().newPage();
@@ -53,11 +50,9 @@ test('an athlete can edit and delete their workout log while other users cannot 
 	await page.getByText('Edit', { exact: true }).click();
 	await page.getByRole('button', { name: 'Delete set' }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Delete set' }).click();
-	await expect(page.getByText('No sets logged.')).toBeVisible();
+	await expect(page.getByText('No sets yet.')).toBeVisible();
 
-	await page.getByLabel('Reps').fill('6');
-	await page.getByLabel('Weight').fill('60');
-	await page.getByRole('button', { name: 'Add set' }).click();
+	await addSets(page, { reps: 6, weight: 60 });
 	await expect(page.getByText('Set Target: 6 reps · 60 kg')).toBeVisible();
 	await page.getByRole('button', { name: 'Remove' }).click();
 	await page.getByRole('button', { name: 'Remove exercise' }).click();
@@ -73,9 +68,7 @@ test('an athlete can edit and delete their workout log while other users cannot 
 	await page.locator('article').nth(1).getByRole('button', { name: 'Remove' }).click();
 	await page.getByRole('button', { name: 'Remove exercise' }).click();
 	await expect(page.locator('article h3')).toHaveText([secondExercise]);
-	await page.getByLabel('Reps').fill('5');
-	await page.getByLabel('Weight').fill('80');
-	await page.getByRole('button', { name: 'Add set' }).click();
+	await addSets(page, { reps: 5, weight: 80 });
 	await expect(page.getByText('Set Target: 5 reps · 80 kg')).toBeVisible();
 	await page.getByRole('button', { name: 'Delete workout' }).click();
 	await page.getByRole('button', { name: 'Delete for good' }).click();
@@ -86,8 +79,7 @@ test('an athlete can edit and delete their workout log while other users cannot 
 	const privateWorkoutUrl = page.url();
 	const privateWorkoutId = privateWorkoutUrl.split('/').at(-1)!;
 	await createExercise(page, `Private exercise ${suffix}`);
-	await page.getByLabel('Reps').fill('7');
-	await page.getByRole('button', { name: 'Add set' }).click();
+	await addSets(page, { reps: 7 });
 	await page.getByText('Edit', { exact: true }).click();
 	const privateSetId = await page.locator('input[name="setId"]').first().inputValue();
 	const privateWorkoutExerciseId = await page

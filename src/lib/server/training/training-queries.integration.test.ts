@@ -137,3 +137,36 @@ databaseTest('the Exercise Catalog starts with what the Athlete used last', asyn
 	expect(listed.map(({ id }) => id)).not.toContain(replaced.id);
 	expect(popular.id).toBe(listed[3].id);
 });
+
+databaseTest('a new set starts from the unit and rest planned last', async ({ harness }) => {
+	const [athlete, other] = [await harness.athlete(), await harness.athlete()];
+	const exerciseId = (await harness.catalogExercise()).id;
+	const plan = async (id: AthleteId, weightUnit: 'kg' | 'lb', restSeconds: number | null) => {
+		const created = await workoutBuilder.execute(id, {
+			type: 'create_prescription',
+			date: '2026-07-08'
+		});
+		if (!created.ok) throw new Error('Setup failed.');
+		const added = await workoutBuilder.execute(id, {
+			type: 'add_prescription_exercise',
+			prescriptionId: created.prescriptionId,
+			exerciseId
+		});
+		if (!added.ok) throw new Error('Setup failed.');
+		await workoutBuilder.execute(id, {
+			type: 'add_set_target',
+			prescriptionExerciseId: added.prescriptionExerciseId,
+			reps: 8,
+			weightUnit,
+			restSeconds
+		});
+	};
+	expect(await trainingQueries.newestSetTarget(athlete.id)).toBeNull();
+	await plan(athlete.id, 'kg', 60);
+	await plan(athlete.id, 'lb', 120);
+	await plan(other.id, 'kg', null);
+	expect(await trainingQueries.newestSetTarget(athlete.id)).toEqual({
+		weightUnit: 'lb',
+		restSeconds: 120
+	});
+});

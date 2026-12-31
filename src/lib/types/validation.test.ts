@@ -58,7 +58,7 @@ describe('workout validation', () => {
 		const set = {
 			workoutExerciseId: '2',
 			knownSetCount: '0',
-			setNumber: '1',
+			setCount: '3',
 			reps: '8',
 			weightUnit: 'kg'
 		};
@@ -75,7 +75,7 @@ describe('workout validation', () => {
 		const workoutSet = addSetSchema.safeParse({
 			workoutExerciseId: '2',
 			knownSetCount: '0',
-			setNumber: '1',
+			setCount: '3',
 			reps: '8',
 			weight: '72.5',
 			weightUnit: 'kg',

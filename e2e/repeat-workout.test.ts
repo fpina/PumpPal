@@ -1,4 +1,4 @@
-import { addExercise, createExercise, expect, newWorkout, test } from './fixtures';
+import { addSets, addExercise, createExercise, expect, newWorkout, test } from './fixtures';
 
 test('an athlete can repeat a workout without duplicating submissions', async ({
 	page,
@@ -22,10 +22,7 @@ test('an athlete can repeat a workout without duplicating submissions', async ({
 	await addExercise(page, exerciseName);
 
 	const sourceExercise = page.locator('article').nth(2);
-	await sourceExercise.getByLabel('Reps').fill('8');
-	await sourceExercise.getByLabel('Weight').fill('70');
-	await sourceExercise.getByLabel('Rest').fill('90');
-	await sourceExercise.getByRole('button', { name: 'Add set' }).click();
+	await addSets(sourceExercise, { reps: 8, weight: 70, rest: 90 });
 	await expect(sourceExercise.getByText('Set Target: 8 reps · 70 kg')).toBeVisible();
 
 	const workoutId = sourceUrl.split('/').at(-1)!;
@@ -99,10 +96,7 @@ test('an athlete trains the last workout again with one tap', async ({ page, ath
 
 	await newWorkout(page, { name: 'Push day' });
 	await createExercise(page, `Bench ${suffix}`);
-	await page.getByLabel('Reps').fill('8');
-	await page.getByLabel('Weight').fill('60');
-	await page.getByRole('button', { name: 'Add set' }).click();
-	await expect(page.locator('.sets li')).toHaveCount(1);
+	await addSets(page, { reps: 8, weight: 60 });
 	await page.getByRole('button', { name: 'Start training' }).click();
 	await page.getByRole('button', { name: 'Done · 8 × 60 kg' }).click();
 	await expect(page.getByText('1 / 1 sets complete')).toBeVisible();

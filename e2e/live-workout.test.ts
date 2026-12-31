@@ -1,4 +1,4 @@
-import { createExercise, expect, newWorkout, test } from './fixtures';
+import { addSets, createExercise, expect, newWorkout, test } from './fixtures';
 
 test('an Athlete can run, resume, finish, and reopen a Training Session', async ({
 	page,
@@ -13,19 +13,8 @@ test('an Athlete can run, resume, finish, and reopen a Training Session', async 
 	const workoutId = detailUrl.split('/').at(-1)!;
 
 	await createExercise(page, `Live squat ${suffix}`, 'Legs');
-	for (const [index, [reps, weight]] of [
-		['8', '100'],
-		['6', '105']
-	].entries()) {
-		const addSetForm = page
-			.locator('form')
-			.filter({ has: page.getByRole('button', { name: 'Add set' }) });
-		await addSetForm.getByLabel('Reps').fill(reps);
-		await addSetForm.getByLabel('Weight').fill(weight);
-		await addSetForm.getByLabel('Rest').fill('2');
-		await addSetForm.getByRole('button', { name: 'Add set' }).click();
-		await expect(page.locator('.sets li')).toHaveCount(index + 1);
-	}
+	await addSets(page, { reps: 8, weight: 100, rest: 2 });
+	await addSets(page, { reps: 6, weight: 105, rest: 2 });
 
 	await page.getByRole('button', { name: 'Start training' }).click();
 	await expect(page.getByText('0 / 2 sets complete')).toBeVisible();

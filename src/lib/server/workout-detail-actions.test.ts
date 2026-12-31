@@ -16,7 +16,7 @@ function addSetRequest() {
 	const formData = new FormData();
 	formData.set('workoutExerciseId', '1');
 	formData.set('knownSetCount', '0');
-	formData.set('setNumber', '1');
+	formData.set('setCount', '3');
 	formData.set('reps', '8');
 	formData.set('weight', '');
 	formData.set('weightUnit', 'kg');
@@ -53,7 +53,7 @@ describe('workout detail actions', () => {
 		const formData = new FormData();
 		formData.set('workoutExerciseId', '1');
 		formData.set('knownSetCount', '0');
-		formData.set('setNumber', '1');
+		formData.set('setCount', '3');
 		formData.set('reps', '-3');
 		formData.set('weightUnit', 'lb');
 		const result = await actions.addSet({
@@ -107,7 +107,7 @@ describe('workout detail actions', () => {
 
 		expect(result).toMatchObject({
 			status: 500,
-			data: { message: 'Could not save that set. Please try again.' }
+			data: { message: 'Could not add that. Please try again.' }
 		});
 		expect(JSON.parse(operationalLog.mock.calls[0][0] as string)).toMatchObject({
 			event: 'operational_failure',

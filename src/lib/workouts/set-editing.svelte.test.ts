@@ -1,4 +1,4 @@
-import type { ExerciseView, SetView } from '$lib/training/application/read-models';
+import type { ExerciseView, SetDefaults, SetView } from '$lib/training/application/read-models';
 import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
 import type { ActionResult } from '@sveltejs/kit';
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
@@ -30,7 +30,8 @@ function show({
 	sets = [setView()],
 	editable = true,
 	canRemove = true,
-	suggestion = undefined as TargetSuggestion | undefined
+	suggestion = undefined as TargetSuggestion | undefined,
+	setDefaults = null as SetDefaults | null
 } = {}) {
 	const entry: ExerciseView = {
 		id: 3,
@@ -40,7 +41,7 @@ function show({
 		sets,
 		capabilities: { canRemove }
 	};
-	return render(PrescriptionExercise, { entry, isLast: false, editable, suggestion });
+	return render(PrescriptionExercise, { entry, isLast: false, editable, suggestion, setDefaults });
 }
 
 /** Settles the last submission, because reading a real answer needs a running application. */
@@ -139,9 +140,27 @@ describe('destructive actions', () => {
 describe('adding a Set Target', () => {
 	it('starts from the last set', () => {
 		show();
-		expect(screen.getByLabelText('Set')).toHaveValue(2);
+		expect(screen.getByLabelText('Sets')).toHaveValue(1);
 		expect(screen.getByLabelText('Reps')).toHaveValue(8);
 		expect(screen.getByLabelText('Unit')).toHaveValue('lb');
+	});
+
+	it('starts an exercise with three sets and the unit and rest of last time', async () => {
+		show({ sets: [], setDefaults: { weightUnit: 'lb', restSeconds: 120 } });
+		expect(screen.getByLabelText('Sets')).toHaveValue(3);
+		expect(screen.getByLabelText('Reps')).toHaveValue(null);
+		await fireEvent.input(screen.getByLabelText('Reps'), { target: { value: '8' } });
+		submissions.mockClear();
+		await fireEvent.click(screen.getByRole('button', { name: 'Add sets' }));
+		expect(Object.fromEntries(submissions.mock.lastCall![0])).toEqual({
+			workoutExerciseId: '3',
+			knownSetCount: '0',
+			setCount: '3',
+			reps: '8',
+			weight: '',
+			weightUnit: 'lb',
+			restTimeSeconds: '120'
+		});
 	});
 
 	it('says why at the form and keeps everything that was typed when it is rejected', async () => {
@@ -155,7 +174,7 @@ describe('adding a Set Target', () => {
 		await fireEvent.click(add);
 		reject(
 			{ reps: ['Too many reps.'] },
-			{ setNumber: '2', reps: '10001', weight: '5', weightUnit: 'kg' }
+			{ setCount: '1', reps: '10001', weight: '5', weightUnit: 'kg' }
 		);
 		expect(await within(add.closest('form')!).findByRole('alert')).toHaveTextContent('Check');
 		expect(screen.getByLabelText('Reps')).toHaveValue(10001);

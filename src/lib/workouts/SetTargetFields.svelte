@@ -3,18 +3,33 @@
 		/** Text values, so a rejected submission can be shown exactly as it was typed. */
 		values: Record<string, string | undefined>;
 		errors?: Record<string, string[] | undefined>;
+		/** Ask how many equal sets to add, instead of the position of one. */
+		adding?: boolean;
 	}
 
-	let { values, errors = {} }: Props = $props();
+	let { values, errors = {}, adding = false }: Props = $props();
 	const id = $props.id();
 
-	const fields = [
-		{ name: 'setNumber', label: 'Set', min: 1, required: true, mode: 'numeric' },
+	interface Field {
+		name: string;
+		label: string;
+		min?: number;
+		max?: number;
+		step?: string;
+		required?: boolean;
+		mode?: 'numeric' | 'decimal';
+		placeholder?: string;
+	}
+
+	const fields: Field[] = $derived([
+		adding
+			? { name: 'setCount', label: 'Sets', min: 1, max: 20, required: true, mode: 'numeric' }
+			: { name: 'setNumber', label: 'Set', min: 1, required: true, mode: 'numeric' },
 		{ name: 'reps', label: 'Reps', min: 0, required: true, mode: 'numeric', placeholder: '8' },
 		{ name: 'weight', label: 'Weight', min: 0, step: '0.01', mode: 'decimal', placeholder: '60' },
 		{ name: 'weightUnit', label: 'Unit' },
 		{ name: 'restTimeSeconds', label: 'Rest (sec)', min: 0, mode: 'numeric', placeholder: '90' }
-	] as const;
+	]);
 </script>
 
 {#each fields as field (field.name)}
@@ -38,10 +53,11 @@
 				type="number"
 				name={field.name}
 				min={field.min}
-				step={'step' in field ? field.step : 1}
+				max={field.max}
+				step={field.step ?? 1}
 				inputmode={field.mode}
-				required={'required' in field}
-				placeholder={'placeholder' in field ? field.placeholder : undefined}
+				required={field.required}
+				placeholder={field.placeholder}
 				value={values[field.name] ?? ''}
 				aria-invalid={error ? 'true' : undefined}
 				aria-describedby={error ? errorId : undefined}

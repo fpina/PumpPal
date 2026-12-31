@@ -11,6 +11,7 @@ import type {
 	CatalogEntry,
 	PrescriptionSummary,
 	RepeatableWorkout,
+	SetDefaults,
 	TrainingView
 } from '../../application/read-models';
 import type { AthleteId } from '../../domain/athlete-id';
@@ -187,6 +188,25 @@ export function trainingQueries(database: Database) {
 					)
 				)
 				.orderBy(sql`${used.last} desc nulls last`, asc(exercise.id));
+		},
+
+		/** The unit and rest that the Athlete planned last, because most people keep to one of each. */
+		async newestSetTarget(athleteId: AthleteId): Promise<SetDefaults | null> {
+			const [newest] = await database
+				.select({ weightUnit: setTarget.weightUnit, restSeconds: setTarget.restSeconds })
+				.from(setTarget)
+				.innerJoin(
+					prescriptionExercise,
+					eq(prescriptionExercise.id, setTarget.prescriptionExerciseId)
+				)
+				.innerJoin(
+					workoutPrescription,
+					eq(workoutPrescription.id, prescriptionExercise.prescriptionId)
+				)
+				.where(eq(workoutPrescription.athleteId, athleteId))
+				.orderBy(desc(workoutPrescription.id), desc(setTarget.id))
+				.limit(1);
+			return newest ?? null;
 		},
 
 		/** Returns null when nothing matches or another Athlete owns it. */

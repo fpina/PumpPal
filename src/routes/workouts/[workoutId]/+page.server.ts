@@ -29,10 +29,12 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 	let workout;
 	let availableExercises;
+	let setDefaults;
 	try {
-		[workout, availableExercises] = await Promise.all([
+		[workout, availableExercises, setDefaults] = await Promise.all([
 			trainingQueries.get(athleteId, workoutId),
-			trainingQueries.listAvailableExercises(athleteId)
+			trainingQueries.listAvailableExercises(athleteId),
+			trainingQueries.newestSetTarget(athleteId)
 		]);
 	} catch (cause) {
 		logOperationalFailure('workout.load', cause);
@@ -51,7 +53,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			})
 		: {};
 
-	return { workout, availableExercises, suggestions, repeatToken: randomUUID() };
+	return { workout, availableExercises, setDefaults, suggestions, repeatToken: randomUUID() };
 };
 
 const FINISHED = 'Finished Workout Prescriptions cannot be edited.';
@@ -199,9 +201,9 @@ export const actions = {
 			invalid: 'Check the set details.',
 			notFound: EXERCISE_NOT_FOUND,
 			invalidTransition: FINISHED,
-			conflict: 'The sets have changed. Add this one if it is still missing.',
-			operational: 'Could not save that set. Please try again.',
-			done: 'Set added.'
+			conflict: 'The sets have changed. Add these if they are still missing.',
+			operational: 'Could not add that. Please try again.',
+			done: 'Sets updated.'
 		}
 	}),
 

@@ -44,6 +44,7 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 		await page.waitForLoadState('networkidle');
 		await createExercise(page, `Basement squat ${suffix}`);
 		await expect(exercises).toHaveCount(1);
+		await page.getByLabel('Sets', { exact: true }).fill('1');
 		await page.getByLabel('Reps').fill('8');
 		await page.getByLabel('Weight').fill('100');
 		await loseNextAnswer(page, 'addSet');
