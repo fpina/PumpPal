@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatSetPerformance } from '$lib/training/domain/set-performance';
-	import { formatWorkoutDate, workoutTitle } from '$lib/workout-date';
+	import { useI18n } from '$lib/i18n';
 	import ActionForm from '$lib/workouts/ActionForm.svelte';
 	import ConfirmForm from '$lib/workouts/ConfirmForm.svelte';
 	import { keepScreenAwake } from '$lib/workouts/keep-awake.svelte';
@@ -11,6 +10,7 @@
 	import { untrack } from 'svelte';
 
 	let { data, form } = $props();
+	const { t, date, set, exercise: exerciseLabel, muscleGroup, workoutTitle } = useI18n();
 
 	const workout = $derived(data.workout);
 	const clock = new SessionClock(() => data.workout);
@@ -18,7 +18,7 @@
 
 	const sets = $derived(
 		workout.exercises.flatMap(({ exercise, sets }) =>
-			sets.map((target) => ({ target, exerciseName: exercise.name }))
+			sets.map((target) => ({ target, exerciseName: exerciseLabel(exercise.name) }))
 		)
 	);
 	const completedCount = $derived(sets.filter(({ target }) => target.state === 'completed').length);
@@ -33,7 +33,11 @@
 		const { target, exerciseName } = next;
 		return {
 			setTargetId: target.id,
-			description: `${exerciseName}, set ${target.setNumber}, ${formatSetPerformance(target)}`
+			description: t('{exercise}, set {number}, {set}', {
+				exercise: exerciseName,
+				number: target.setNumber,
+				set: set(target)
+			})
 		};
 	});
 	const DOUBLE_TAP_MS = 1_000;
@@ -60,61 +64,77 @@
 		return isShown ? setId : null;
 	});
 	const finishConsequence = $derived(
-		(openCount > 0
-			? `${openCount} ${openCount === 1 ? 'set has' : 'sets have'} no result yet. `
-			: '') + 'You can continue this workout later, but its plan stays as it is.'
+		openCount > 0
+			? t(
+					openCount === 1
+						? '{count} set has no result yet. You can continue this workout later, but its plan stays as it is.'
+						: '{count} sets have no result yet. You can continue this workout later, but its plan stays as it is.',
+					{ count: openCount }
+				)
+			: t('You can continue this workout later, but its plan stays as it is.')
 	);
 </script>
 
-<svelte:head><title>Live training · {workoutTitle(workout)}</title></svelte:head>
+<svelte:head><title>{t('Live training')} · {workoutTitle(workout)}</title></svelte:head>
 
 <div class="live-shell">
 	<header class="live-header">
 		<a href={resolve('/workouts/[workoutId]', { workoutId: String(workout.id) })} class="back-link"
-			>← Workout details</a
+			>← {t('Workout details')}</a
 		>
 		<div class="live-heading">
 			<div>
-				<p class="eyebrow">Live training</p>
+				<p class="eyebrow">{t('Live training')}</p>
 				<h1>{workoutTitle(workout)}</h1>
 			</div>
-			<div class="session-clock" role="timer" aria-label={`Workout duration ${clock.elapsed}`}>
-				<span>Time</span><strong>{clock.elapsed}</strong>
+			<div
+				class="session-clock"
+				role="timer"
+				aria-label={t('Workout duration {duration}', { duration: clock.elapsed })}
+			>
+				<span>{t('Time')}</span><strong>{clock.elapsed}</strong>
 			</div>
 		</div>
 		<div class="progress-track" aria-hidden="true">
 			<span style={`width: ${sets.length ? (completedCount / sets.length) * 100 : 0}%`}></span>
 		</div>
-		<p class="progress-label">{completedCount} / {sets.length} sets complete</p>
+		<p class="progress-label">
+			{t('{done} / {total} sets complete', { done: completedCount, total: sets.length })}
+		</p>
 	</header>
 
 	<RestTimer {clock} next={upNext?.description} />
 
 	{#if form?.message && !rejectedSetId}
-		<p class="status-message" role="alert">{form.message}</p>
+		<p class="status-message" role="alert">{t(form.message)}</p>
 	{/if}
 
 	{#if workout.capabilities.canStart}
 		<section class="start-card surface sport-stripe">
-			<p class="eyebrow">Ready when you are</p>
-			<h2>Start strong.</h2>
-			<p>Starting runs the clock, and you record each set with one tap.</p>
+			<p class="eyebrow">{t('Ready when you are')}</p>
+			<h2>{t('Start strong.')}</h2>
+			<p>{t('Starting runs the clock, and you record each set with one tap.')}</p>
 			<ActionForm action="?/start" fields={{ workoutId: workout.id }}>
-				<button type="submit" class="button-primary">Start training</button>
+				<button type="submit" class="button-primary">{t('Start training')}</button>
 			</ActionForm>
 		</section>
 	{:else if workout.capabilities.canReopen}
 		<section class="start-card surface">
-			<p class="eyebrow">Well done</p>
-			<h2>Workout finished.</h2>
+			<p class="eyebrow">{t('Well done')}</p>
+			<h2>{t('Workout finished.')}</h2>
 			<p>
-				Finished in {clock.elapsed} with {completedCount} completed {completedCount === 1
-					? 'set'
-					: 'sets'}.
+				{t(
+					completedCount === 1
+						? 'Finished in {duration} with {count} completed set.'
+						: 'Finished in {duration} with {count} completed sets.',
+					{ duration: clock.elapsed, count: completedCount }
+				)}
 			</p>
-			{#if workout.segmentCount > 1}<p>Trained in {workout.segmentCount} parts.</p>{/if}
+			{#if workout.segmentCount > 1}<p>
+					{t('Trained in {count} parts.', { count: workout.segmentCount })}
+				</p>{/if}
 			<ActionForm action="?/reopen" fields={{ workoutId: workout.id }}>
-				<button type="submit" class="button-secondary">Continue this workout</button>
+				<button type="submit" class="button-secondary">{t('Continue this workout')}</button>
 			</ActionForm>
 		</section>
 	{:else}
@@ -124,17 +144,21 @@
 					<header>
 						<span>{String(entry.position).padStart(2, '0')}</span>
 						<div>
-							<p class="muscle-group">{entry.exercise.muscleGroup || 'Exercise'}</p>
-							<h2>{entry.exercise.name}</h2>
+							<p class="muscle-group">
+								{entry.exercise.muscleGroup
+									? muscleGroup(entry.exercise.muscleGroup)
+									: t('Exercise')}
+							</p>
+							<h2>{exerciseLabel(entry.exercise.name)}</h2>
 							{#if data.performance}
 								{@const lastPerformed = data.performance.lastPerformed[entry.exercise.id]}
 								<p class="last-performed">
 									{lastPerformed
-										? `Last trained ${formatWorkoutDate(lastPerformed)}`
-										: 'First time. Today sets your baseline.'}
+										? t('Last trained {date}', { date: date(lastPerformed) })
+										: t('First time. Today sets your baseline.')}
 								</p>
 							{:else}
-								<p class="last-performed">Past results are unavailable right now.</p>
+								<p class="last-performed">{t('Past results are unavailable right now.')}</p>
 							{/if}
 						</div>
 					</header>
@@ -147,7 +171,7 @@
 								isNext={target.id === nextId}
 								{settling}
 								advice={suggestion && { entry, suggestion }}
-								problem={target.id === rejectedSetId ? form?.message : undefined}
+								problem={target.id === rejectedSetId ? form?.message || undefined : undefined}
 							/>
 						{/each}
 					</div>
@@ -159,12 +183,12 @@
 				<ConfirmForm
 					action="?/finish"
 					fields={{ workoutId: workout.id }}
-					question="Finish this workout?"
+					question={t('Finish this workout?')}
 					consequence={finishConsequence}
-					confirmLabel="Finish now"
+					confirmLabel={t('Finish now')}
 					class="finish"
 				>
-					Finish workout
+					{t('Finish workout')}
 				</ConfirmForm>
 			</div>
 		{/if}

@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import type { Snippet } from 'svelte';
+
+	const { t } = useI18n();
 
 	interface Props {
 		title: string;
@@ -37,7 +40,7 @@
 			<div class="heading">
 				<h2 id={titleId}>{title}</h2>
 				{#if !alert}
-					<button type="button" class="close" aria-label="Close" onclick={close}>×</button>
+					<button type="button" class="close" aria-label={t('Close')} onclick={close}>×</button>
 				{/if}
 			</div>
 			{@render children(close)}

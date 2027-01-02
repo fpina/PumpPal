@@ -1,7 +1,10 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import type { CatalogEntry } from '$lib/training/application/read-models';
 	import ActionForm from './ActionForm.svelte';
-	import { isNewExercise, muscleGroups, searchExercises } from './exercise-search';
+	import { isNewExercise, muscleGroups, searchExercises, withLabels } from './exercise-search';
+
+	const { t, exercise, muscleGroup: groupName } = useI18n();
 
 	interface Props {
 		/** The exercises that are most likely wanted come first. */
@@ -21,11 +24,13 @@
 	let muscleGroup = $state('');
 	let showAll = $state(false);
 
-	const groups = $derived(muscleGroups(catalog));
-	const found = $derived(searchExercises(catalog, query, muscleGroup));
+	/** Found by its English name too, which many gyms use. */
+	const exercises = $derived(withLabels(catalog, { exercise, muscleGroup: groupName }));
+	const groups = $derived(muscleGroups(exercises));
+	const found = $derived(searchExercises(exercises, query, muscleGroup));
 	const isBrowsing = $derived(!query.trim() && !muscleGroup && !showAll);
 	const listed = $derived(isBrowsing ? found.slice(0, SHORT_LIST) : found);
-	const newName = $derived(isNewExercise(catalog, query) ? query.trim() : '');
+	const newName = $derived(isNewExercise(exercises, query) ? query.trim() : '');
 
 	function added() {
 		query = '';
@@ -41,7 +46,7 @@ Adds an exercise with one tap: from the Exercise Catalog, or as a new Custom Exe
 search finds none with that name.
 -->
 <div class="surface p-5 sm:p-7">
-	<label for={`${id}-search`} class="field-label">Find or create an exercise</label>
+	<label for={`${id}-search`} class="field-label">{t('Find or create an exercise')}</label>
 	<input
 		id={`${id}-search`}
 		type="search"
@@ -49,18 +54,19 @@ search finds none with that name.
 		maxlength="255"
 		autocomplete="off"
 		enterkeyhint="search"
-		placeholder="e.g. squat"
+		placeholder={t('e.g. squat')}
 		class="field-control"
 	/>
 
 	{#if groups.length > 1}
-		<div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Muscle group">
+		<div class="mt-3 flex flex-wrap gap-2" role="group" aria-label={t('Muscle group')}>
 			{#each groups as group (group)}
 				<button
 					type="button"
 					class="chip"
 					aria-pressed={muscleGroup === group}
-					onclick={() => (muscleGroup = muscleGroup === group ? '' : group)}>{group}</button
+					onclick={() => (muscleGroup = muscleGroup === group ? '' : group)}
+					>{groupName(group)}</button
 				>
 			{/each}
 		</div>
@@ -75,18 +81,18 @@ search finds none with that name.
 	>
 		{#snippet children({ pending })}
 			{#if listed.length > 0}
-				<ul aria-label="Exercises">
-					{#each listed as exercise (exercise.id)}
+				<ul aria-label={t('Exercises')}>
+					{#each listed as entry (entry.id)}
 						<li>
 							<button
 								type="submit"
 								name="exerciseId"
-								value={exercise.id}
+								value={entry.id}
 								disabled={pending}
-								aria-label={`Add ${exercise.name}`}
+								aria-label={t('Add {exercise}', { exercise: entry.label })}
 							>
-								<span class="name">{exercise.name}</span>
-								{#if exercise.muscleGroup}<span class="group">{exercise.muscleGroup}</span>{/if}
+								<span class="name">{entry.label}</span>
+								{#if entry.groupLabel}<span class="group">{entry.groupLabel}</span>{/if}
 								<span class="plus" aria-hidden="true">+</span>
 							</button>
 						</li>
@@ -94,17 +100,19 @@ search finds none with that name.
 				</ul>
 				{#if listed.length < found.length}
 					<button type="button" class="more" onclick={() => (showAll = true)}>
-						Show all {found.length} exercises
+						{t('Show all {count} exercises', { count: found.length })}
 					</button>
 				{/if}
 				<details class="mt-3 text-sm text-[#8da097]">
-					<summary class="cursor-pointer py-2">Add it with a note</summary>
-					<label for={`${id}-notes`} class="field-label mt-2">Note for the next exercise</label>
+					<summary class="cursor-pointer py-2">{t('Add it with a note')}</summary>
+					<label for={`${id}-notes`} class="field-label mt-2"
+						>{t('Note for the next exercise')}</label
+					>
 					<input
 						id={`${id}-notes`}
 						name="notes"
 						maxlength="1000"
-						placeholder="Tempo, setup, target…"
+						placeholder={t('Tempo, setup, target…')}
 						class="field-control"
 						onkeydown={(event) => {
 							// Enter would add the first exercise of the list.
@@ -115,8 +123,13 @@ search finds none with that name.
 			{:else}
 				<p class="m-0 text-sm text-[#8da097]">
 					{query.trim()
-						? `No exercise matches “${query.trim()}”${muscleGroup ? ` in ${muscleGroup}` : ''}.`
-						: 'No exercises here yet. Type a name to create one.'}
+						? muscleGroup
+							? t('No exercise matches “{query}” in {group}.', {
+									query: query.trim(),
+									group: groupName(muscleGroup)
+								})
+							: t('No exercise matches “{query}”.', { query: query.trim() })
+						: t('No exercises here yet. Type a name to create one.')}
 				</p>
 			{/if}
 		{/snippet}
@@ -132,22 +145,23 @@ search finds none with that name.
 			{#snippet children({ pending })}
 				<div>
 					<label for={`${id}-group`} class="field-label">
-						Muscle group <span class="normal-case tracking-normal text-[#8da097]">— optional</span>
+						{t('Muscle group')}
+						<span class="normal-case tracking-normal text-[#8da097]">{t('— optional')}</span>
 					</label>
 					<input
 						id={`${id}-group`}
 						name="muscleGroup"
-						value={muscleGroup}
+						value={groupName(muscleGroup)}
 						maxlength="100"
 						list={`${id}-groups`}
 						class="field-control"
 					/>
 					<datalist id={`${id}-groups`}>
-						{#each groups as group (group)}<option value={group}></option>{/each}
+						{#each groups as group (group)}<option value={groupName(group)}></option>{/each}
 					</datalist>
 				</div>
 				<button type="submit" disabled={pending} class="button-secondary min-w-0 self-end">
-					<span class="truncate">Create “{newName}”</span>
+					<span class="truncate">{t('Create “{name}”', { name: newName })}</span>
 				</button>
 			{/snippet}
 		</ActionForm>

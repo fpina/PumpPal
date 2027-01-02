@@ -1,9 +1,11 @@
 <script lang="ts" module>
+	import type { Text } from '$lib/i18n';
+
 	/** Why the server refused a submission. */
 	export interface Rejection {
-		message: string;
+		message: Text;
 		/** What is wrong with each field. */
-		errors?: Record<string, string[] | undefined>;
+		errors?: Record<string, Text[] | undefined>;
 		/** What was submitted. */
 		values?: Record<string, string | undefined>;
 	}
@@ -11,6 +13,7 @@
 
 <script lang="ts">
 	import { applyAction, enhance } from '$app/forms';
+	import { say, useI18n } from '$lib/i18n';
 	import type { ActionResult } from '@sveltejs/kit';
 	import type { Snippet } from 'svelte';
 	import { refreshPage } from './refresh.svelte';
@@ -38,15 +41,17 @@
 		children
 	}: Props = $props();
 
+	const { t } = useI18n();
+
 	const PATIENCE_MS = 15_000;
-	const UNREACHABLE = 'PumpPal could not be reached. Check your connection, then try again.';
-	const NOT_LEAVING =
-		'This is saved, but the next page is not loading. Check your connection, then try again.';
-	const OUTDATED = 'This page could not refresh, so it may be out of date.';
+	const UNREACHABLE = say('PumpPal could not be reached. Check your connection, then try again.');
+	const NOT_LEAVING = say(
+		'This is saved, but the next page is not loading. Check your connection, then try again.'
+	);
 
 	let form: HTMLFormElement | null;
 	let pending = $state(false);
-	let error = $state('');
+	let error = $state<Text | ''>('');
 	/** Stays until the next answer, so fields that show the submitted values keep them. */
 	let rejection = $state<Rejection | null>(null);
 	const problem = $derived(pending ? '' : error || rejection?.message);
@@ -67,12 +72,12 @@
 			return;
 		}
 		if (result.type === 'failure') {
-			rejection = { message: 'That did not work. Please try again.', ...result.data };
+			rejection = { message: say('That did not work. Please try again.'), ...result.data };
 			// Whatever the page still says is about an earlier submission.
 			await applyAction({ type: 'failure', status: result.status });
 			if (result.status !== 404 && result.status !== 409) return;
 			// The page shows something that is no longer true, often because of another tab or device.
-			await refreshPage(OUTDATED);
+			await refreshPage('This page could not refresh, so it may be out of date.');
 			// This form may have gone with it. Then the page has to say why.
 			if (!form) await tellPage();
 			return;
@@ -88,7 +93,9 @@
 			return;
 		}
 		if (reset) form?.reset();
-		await refreshPage(`Your change is saved. ${OUTDATED}`);
+		await refreshPage(
+			'Your change is saved. This page could not refresh, so it may be out of date.'
+		);
 		await tellPage();
 		onsuccess?.();
 	}
@@ -136,7 +143,7 @@ failed. When the connection drops, the page and what was typed stay.
 		<input type="hidden" {name} {value} />
 	{/each}
 	{@render children({ pending, rejection })}
-	{#if problem}<p class="field-error" role="alert">{problem}</p>{/if}
+	{#if problem}<p class="field-error" role="alert">{t(problem)}</p>{/if}
 </form>
 
 <style>

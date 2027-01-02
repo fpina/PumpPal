@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import type { TrainingView } from '$lib/training/application/read-models';
-	import { workoutTitle } from '$lib/workout-date';
 	import ActionForm from './ActionForm.svelte';
 	import ConfirmForm from './ConfirmForm.svelte';
+
+	const { t, workoutTitle } = useI18n();
 
 	interface Props {
 		workout: Pick<TrainingView, 'id' | 'name' | 'date' | 'notes' | 'capabilities'>;
@@ -16,7 +18,7 @@
 		<summary
 			class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-bold text-white sm:px-7"
 		>
-			<span>Name, date & notes</span>
+			<span>{t('Name, date & notes')}</span>
 			<span aria-hidden="true" class="text-[#c8ff3d] transition group-open:rotate-45">+</span>
 		</summary>
 		<div class="border-t border-white/6 p-5 sm:p-7">
@@ -27,7 +29,7 @@
 			>
 				{#snippet children({ rejection })}
 					<div>
-						<label for="workout-name" class="field-label">Workout name</label>
+						<label for="workout-name" class="field-label">{t('Workout name')}</label>
 						<input
 							id="workout-name"
 							name="name"
@@ -36,10 +38,12 @@
 							placeholder={workoutTitle({ name: null, date: workout.date })}
 							class="field-control"
 						/>
-						{#if rejection?.errors?.name}<p class="field-error">{rejection.errors.name[0]}</p>{/if}
+						{#if rejection?.errors?.name}<p class="field-error">
+								{t(rejection.errors.name[0])}
+							</p>{/if}
 					</div>
 					<div>
-						<label for="workout-date" class="field-label">Date</label>
+						<label for="workout-date" class="field-label">{t('Date')}</label>
 						<input
 							id="workout-date"
 							type="date"
@@ -48,10 +52,12 @@
 							required
 							class="field-control"
 						/>
-						{#if rejection?.errors?.date}<p class="field-error">{rejection.errors.date[0]}</p>{/if}
+						{#if rejection?.errors?.date}<p class="field-error">
+								{t(rejection.errors.date[0])}
+							</p>{/if}
 					</div>
 					<div class="lg:col-span-2">
-						<label for="workout-notes" class="field-label">Notes</label>
+						<label for="workout-notes" class="field-label">{t('Notes')}</label>
 						<textarea
 							id="workout-notes"
 							name="notes"
@@ -61,10 +67,12 @@
 							value={rejection?.values?.notes ?? workout.notes ?? ''}
 						></textarea>
 						{#if rejection?.errors?.notes}<p class="field-error">
-								{rejection.errors.notes[0]}
+								{t(rejection.errors.notes[0])}
 							</p>{/if}
 					</div>
-					<button type="submit" class="button-primary justify-self-start">Save workout</button>
+					<button type="submit" class="button-primary justify-self-start"
+						>{t('Save workout')}</button
+					>
 				{/snippet}
 			</ActionForm>
 			{#if workout.capabilities.canDeletePrescription}
@@ -72,12 +80,12 @@
 					<ConfirmForm
 						action="?/deleteWorkout"
 						fields={{ workoutId: workout.id }}
-						question="Delete this workout?"
-						consequence="Its exercises and sets are deleted too. This cannot be undone."
-						confirmLabel="Delete for good"
+						question={t('Delete this workout?')}
+						consequence={t('Its exercises and sets are deleted too. This cannot be undone.')}
+						confirmLabel={t('Delete for good')}
 						class="button-ghost !border-red-400/25 !text-red-300 hover:!bg-red-400/10"
 					>
-						Delete workout
+						{t('Delete workout')}
 					</ConfirmForm>
 				</div>
 			{/if}

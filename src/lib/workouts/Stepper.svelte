@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
+
+	const { t } = useI18n();
 	interface Props {
 		label: string;
 		name: string;
@@ -35,7 +38,7 @@ A number that can be nudged with a thumb or typed.
 	<label for={id}>{label}</label>
 	<button
 		type="button"
-		aria-label={`${step} ${unit} less`}
+		aria-label={t('{step} {unit} less', { step, unit })}
 		disabled={!value}
 		onclick={() => change(-step)}>−</button
 	>
@@ -49,7 +52,11 @@ A number that can be nudged with a thumb or typed.
 		{required}
 		bind:value
 	/>
-	<button type="button" aria-label={`${step} ${unit} more`} onclick={() => change(step)}>+</button>
+	<button
+		type="button"
+		aria-label={t('{step} {unit} more', { step, unit })}
+		onclick={() => change(step)}>+</button
+	>
 </div>
 
 <style>

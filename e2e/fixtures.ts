@@ -7,7 +7,17 @@ interface RegisterAthleteOptions {
 	name?: string;
 	emailPrefix?: string;
 	password?: string;
+	/** What the fields are called, when the page is not in English. */
+	labels?: typeof englishLabels;
 }
+
+const englishLabels = {
+	name: 'Name',
+	email: 'Email address',
+	password: 'Password',
+	confirm: 'Confirm password',
+	submit: 'Create account'
+};
 
 export interface AthleteCredentials {
 	name: string;
@@ -28,12 +38,13 @@ class BrowserAthleteHarness {
 		};
 		this.#emails.push(credentials.email);
 
+		const labels = options.labels ?? englishLabels;
 		await this.page.goto('/auth/register');
-		await this.page.getByLabel('Name').fill(credentials.name);
-		await this.page.getByLabel('Email address').fill(credentials.email);
-		await this.page.getByLabel('Password', { exact: true }).fill(credentials.password);
-		await this.page.getByLabel('Confirm password').fill(credentials.password);
-		await this.page.getByRole('button', { name: 'Create account' }).click();
+		await this.page.getByLabel(labels.name).fill(credentials.name);
+		await this.page.getByLabel(labels.email).fill(credentials.email);
+		await this.page.getByLabel(labels.password, { exact: true }).fill(credentials.password);
+		await this.page.getByLabel(labels.confirm).fill(credentials.password);
+		await this.page.getByRole('button', { name: labels.submit }).click();
 		await this.page.waitForLoadState('networkidle');
 		if (new URL(this.page.url()).pathname !== '/') await this.login(credentials);
 		await expect(this.page).toHaveURL('/');

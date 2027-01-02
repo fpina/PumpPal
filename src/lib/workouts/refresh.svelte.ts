@@ -1,10 +1,11 @@
 import { invalidateAll } from '$app/navigation';
+import type { Text } from '$lib/i18n/message';
 
 const PATIENCE_MS = 15_000;
 const DATA_SUFFIX = '/__data.json';
 
 /** What the Athlete reads while the page shows older data than the server has. */
-export const freshness = $state({ notice: '' });
+export const freshness = $state<{ notice: Text | '' }>({ notice: '' });
 
 interface Attempt {
 	/** Ends the attempt without fresh data. */
@@ -58,7 +59,7 @@ function watchPageData() {
  * Loads the data of this page again. When that fails or takes too long, the page stays and the
  * notice is shown until a later refresh succeeds. Never rejects because of the connection.
  */
-export async function refreshPage(notice: string) {
+export async function refreshPage(notice: Text) {
 	watchPageData();
 	let attempt!: Attempt;
 	const isFresh = await new Promise<boolean>((resolve, reject) => {

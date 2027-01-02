@@ -1,6 +1,9 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import ActionForm from './ActionForm.svelte';
 	import type { SessionClock } from './session-clock.svelte';
+
+	const { t } = useI18n();
 
 	interface Props {
 		clock: SessionClock;
@@ -12,20 +15,20 @@
 </script>
 
 <!-- The region outlives the card, and the ticking digits stay out of it: only news is read out. -->
-<p class="sr-only" role="status">{clock.announcement}</p>
+<p class="sr-only" role="status">{clock.announcement && t(clock.announcement)}</p>
 
 {#if clock.rest !== 'none'}
-	<aside class:over={clock.rest === 'over'} aria-label="Rest">
+	<aside class:over={clock.rest === 'over'} aria-label={t('Rest')}>
 		<div>
 			<p class="countdown">
-				<span>{clock.rest === 'resting' ? 'Rest timer' : 'Rest complete'}</span>
+				<span>{t(clock.rest === 'resting' ? 'Rest timer' : 'Rest complete')}</span>
 				<strong role="timer">{clock.restRemaining}</strong>
 			</p>
-			{#if next}<p class="next">Next: {next}</p>{/if}
+			{#if next}<p class="next">{t('Next: {set}', { set: next })}</p>{/if}
 		</div>
 		<ActionForm action="?/dismissRest">
 			<button type="submit" class="button-ghost"
-				>{clock.rest === 'resting' ? 'Skip rest' : 'Dismiss'}</button
+				>{t(clock.rest === 'resting' ? 'Skip rest' : 'Dismiss')}</button
 			>
 		</ActionForm>
 	</aside>

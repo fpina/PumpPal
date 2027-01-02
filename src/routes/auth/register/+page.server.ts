@@ -1,5 +1,7 @@
+import { say } from '$lib/i18n/message';
 import { auth } from '$lib/auth';
 import { isExpectedAuthFailure } from '$lib/server/auth-error';
+import { fieldErrors } from '$lib/server/field-errors';
 import { logOperationalFailure } from '$lib/server/operational-log';
 import { registerSchema } from '$lib/types/register.validation';
 import { fail, redirect } from '@sveltejs/kit';
@@ -23,8 +25,8 @@ export const actions: Actions = {
 		if (!result.success) {
 			return fail(400, {
 				success: false,
-				message: 'Check the highlighted fields.',
-				errors: result.error.flatten().fieldErrors,
+				message: say('Check the highlighted fields.'),
+				errors: fieldErrors(result.error),
 				values
 			});
 		}
@@ -40,7 +42,7 @@ export const actions: Actions = {
 			if (isExpectedAuthFailure('register', cause)) {
 				return fail(400, {
 					success: false,
-					message: 'Could not create that account. The email may already be registered.',
+					message: say('Could not create that account. The email may already be registered.'),
 					errors: {
 						name: undefined,
 						email: undefined,
@@ -53,7 +55,7 @@ export const actions: Actions = {
 			logOperationalFailure('auth.register', cause);
 			return fail(500, {
 				success: false,
-				message: 'Could not create that account. Please try again.',
+				message: say('Could not create that account. Please try again.'),
 				errors: {
 					name: undefined,
 					email: undefined,

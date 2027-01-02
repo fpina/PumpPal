@@ -1,3 +1,4 @@
+import { say } from '$lib/i18n/message';
 import { athleteToday } from '$lib/server/athlete-clock';
 import { logOperationalFailure } from '$lib/server/operational-log';
 import { trainingHistory } from '$lib/server/training';
@@ -23,7 +24,7 @@ export const load: PageServerLoad = async ({ locals, url, cookies }) => {
 		history = await trainingHistory.forAthlete(athleteId);
 	} catch (cause) {
 		logOperationalFailure('progress.load', cause);
-		throw error(500, 'Could not load your progress.');
+		throw error(500, say('Could not load your progress.'));
 	}
 	const { sets, exercises } = history;
 

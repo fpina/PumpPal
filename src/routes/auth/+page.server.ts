@@ -1,5 +1,7 @@
+import { say } from '$lib/i18n/message';
 import { auth } from '$lib/auth';
 import { isExpectedAuthFailure } from '$lib/server/auth-error';
+import { fieldErrors } from '$lib/server/field-errors';
 import { logOperationalFailure } from '$lib/server/operational-log';
 import { loginSchema } from '$lib/types/register.validation';
 import { fail, redirect } from '@sveltejs/kit';
@@ -22,8 +24,8 @@ export const actions: Actions = {
 		if (!result.success) {
 			return fail(400, {
 				success: false,
-				message: 'Check the highlighted fields.',
-				errors: result.error.flatten().fieldErrors,
+				message: say('Check the highlighted fields.'),
+				errors: fieldErrors(result.error),
 				values
 			});
 		}
@@ -37,7 +39,7 @@ export const actions: Actions = {
 			if (isExpectedAuthFailure('login', cause)) {
 				return fail(400, {
 					success: false,
-					message: 'Email or password is incorrect.',
+					message: say('Email or password is incorrect.'),
 					errors: { email: undefined, password: undefined },
 					values
 				});
@@ -45,7 +47,7 @@ export const actions: Actions = {
 			logOperationalFailure('auth.login', cause);
 			return fail(500, {
 				success: false,
-				message: 'Could not sign you in. Please try again.',
+				message: say('Could not sign you in. Please try again.'),
 				errors: { email: undefined, password: undefined },
 				values
 			});

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatWorkoutDate, workoutTitle } from '$lib/workout-date';
+	import { useI18n } from '$lib/i18n';
 	import ActionForm from '$lib/workouts/ActionForm.svelte';
 	import AddExercise from '$lib/workouts/AddExercise.svelte';
 	import PrescriptionDetails from '$lib/workouts/PrescriptionDetails.svelte';
@@ -8,6 +8,7 @@
 	import RepeatWorkout from '$lib/workouts/RepeatWorkout.svelte';
 
 	let { data, form } = $props();
+	const { t, date, workoutTitle } = useI18n();
 
 	const workout = $derived(data.workout);
 	const title = $derived(workoutTitle(workout));
@@ -29,11 +30,11 @@
 <svelte:head><title>{title} · PumpPal</title></svelte:head>
 
 <div class={['space-y-6', (canStart || workout.capabilities.canResume) && 'pb-24']}>
-	<a href={resolve('/')} class="back-link">← Back to workouts</a>
+	<a href={resolve('/')} class="back-link">← {t('Back to workouts')}</a>
 
 	<section class="flex flex-wrap items-end justify-between gap-6">
 		<div class="max-w-3xl">
-			<p class="eyebrow">{formatWorkoutDate(workout.date, undefined, 'long')}</p>
+			<p class="eyebrow">{date(workout.date, 'long')}</p>
 			<h1 class="page-title mt-3">{title}</h1>
 			{#if workout.notes}
 				<p class="mt-4 max-w-2xl whitespace-pre-wrap text-sm leading-6 text-[#92a49b]">
@@ -45,7 +46,7 @@
 			<div class="flex flex-wrap items-end gap-4">
 				<RepeatWorkout workoutId={workout.id} repeatToken={data.repeatToken} />
 				{#if !workout.capabilities.canResume}
-					<a href={live} class="button-secondary">See results</a>
+					<a href={live} class="button-secondary">{t('See results')}</a>
 				{/if}
 			</div>
 		{/if}
@@ -53,7 +54,9 @@
 
 	{#if !editable}
 		<p class="status-message">
-			You have finished this workout, so its plan can no longer change. Repeat it to train it again.
+			{t(
+				'You have finished this workout, so its plan can no longer change. Repeat it to train it again.'
+			)}
 		</p>
 	{/if}
 
@@ -64,7 +67,7 @@
 			role="status"
 			class={`status-message ${form.success ? '!border-[#3ee8cf]/25 !bg-[#3ee8cf]/8 !text-[#6ff5df]' : ''}`}
 		>
-			{form.message}
+			{t(form.message)}
 		</p>
 	{/if}
 
@@ -83,7 +86,7 @@
 	{#if editable}
 		<section>
 			<h2 class="mb-4 text-2xl font-black tracking-tight text-white">
-				{workout.exercises.length === 0 ? 'What are you training?' : 'Add another exercise'}
+				{t(workout.exercises.length === 0 ? 'What are you training?' : 'Add another exercise')}
 			</h2>
 			<AddExercise
 				catalog={data.availableExercises}
@@ -93,7 +96,7 @@
 		</section>
 		{#if workout.exercises.length > 0}
 			<section class="surface p-5 sm:p-7">
-				<h2 class="mb-4 text-lg font-black text-white">Plan it for another day too</h2>
+				<h2 class="mb-4 text-lg font-black text-white">{t('Plan it for another day too')}</h2>
 				<RepeatWorkout workoutId={workout.id} repeatToken={data.repeatToken} />
 			</section>
 		{/if}
@@ -105,13 +108,13 @@
 		<ActionForm action={`${live}?/start`} fields={{ workoutId: workout.id }}>
 			{#snippet children({ pending })}
 				<button type="submit" class="button-primary" disabled={pending}>
-					{pending ? 'Starting…' : 'Start training'}
+					{t(pending ? 'Starting…' : 'Start training')}
 				</button>
 			{/snippet}
 		</ActionForm>
 	</div>
 {:else if workout.capabilities.canResume}
-	<div class="train-bar"><a href={live} class="button-primary">Resume training</a></div>
+	<div class="train-bar"><a href={live} class="button-primary">{t('Resume training')}</a></div>
 {/if}
 
 <style>

@@ -48,15 +48,39 @@ export interface AttemptedSession {
 	sets: AttemptedSet[];
 }
 
-export type TargetSuggestion =
+/** Why a target is suggested, or why none is. `sessions` are the ones in a row that say so. */
+export type SuggestionReason =
+	| { code: 'reached_load'; sessions: number; weight: number; weightUnit: WeightUnit }
 	| {
-			kind: 'increase' | 'hold' | 'back_off';
-			target: SetPerformance;
-			/** How many sets the target was prescribed for last time. */
-			setCount: number;
-			reason: string;
+			code: 'reached_step_too_large';
+			sessions: number;
+			weight: number;
+			weightUnit: WeightUnit;
+			step: number;
+			maxLoadIncrease: number;
 	  }
-	| { kind: 'none'; reason: string };
+	| { code: 'reached_bodyweight'; sessions: number }
+	| { code: 'reached_max_reps'; sessions: number; maxReps: number }
+	| { code: 'reached_too_few_times'; sessions: number }
+	| { code: 'missed_less_load'; sessions: number; backOff: number }
+	| { code: 'missed_fewer_reps'; sessions: number }
+	| { code: 'missed_at_minimum'; sessions: number }
+	| { code: 'missed_once' }
+	| { code: 'too_few_sessions'; sessions: number; needed: number; recentDays: number }
+	| { code: 'mixed_rep_targets' }
+	| { code: 'mixed_loads' };
+
+type Advice = Pick<Suggested, 'kind' | 'target' | 'reason'>;
+
+interface Suggested {
+	kind: 'increase' | 'hold' | 'back_off';
+	target: SetPerformance;
+	/** How many sets the target was prescribed for last time. */
+	setCount: number;
+	reason: SuggestionReason;
+}
+
+export type TargetSuggestion = Suggested | { kind: 'none'; reason: SuggestionReason };
 
 /** Plates rarely convert exactly between kg and lb, so loads this close count as equal. */
 const SAME_LOAD = 0.01;
@@ -144,43 +168,44 @@ function countWhile<T>(items: T[], matches: (item: T) => boolean) {
 	return end < 0 ? items.length : end;
 }
 
-function times(count: number) {
-	return count === 1 ? 'once' : count === 2 ? 'twice' : `${count} times`;
-}
-
-const percent = (share: number) => `${Math.round(share * 100)}%`;
-
-function increase({ load, target: { reps } }: Attempt, policy: ProgressionPolicy) {
+function increase({ load, target: { reps } }: Attempt, policy: ProgressionPolicy): Advice {
 	const { weight, weightUnit } = load;
-	const completed = `All target reps completed ${times(policy.successesBeforeIncrease)}`;
+	const sessions = policy.successesBeforeIncrease;
 	const step = policy.loadStep[weightUnit];
 	if (weight !== null && step <= weight * policy.maxLoadIncrease) {
 		return {
-			kind: 'increase' as const,
+			kind: 'increase',
 			target: { reps, weight: roundLoad(weight + step), weightUnit },
-			reason: `${completed} at ${weight} ${weightUnit}.`
+			reason: { code: 'reached_load', sessions, weight, weightUnit }
 		};
 	}
 	if (reps < policy.maxReps) {
 		return {
-			kind: 'increase' as const,
+			kind: 'increase',
 			target: { reps: reps + 1, weight, weightUnit },
 			reason:
 				weight === null
-					? `${completed}.`
-					: `${completed} at ${weight} ${weightUnit}. Add a rep first: ${step} ${weightUnit} more would be over ${percent(policy.maxLoadIncrease)}.`
+					? { code: 'reached_bodyweight', sessions }
+					: {
+							code: 'reached_step_too_large',
+							sessions,
+							weight,
+							weightUnit,
+							step,
+							maxLoadIncrease: policy.maxLoadIncrease
+						}
 		};
 	}
 	return {
-		kind: 'hold' as const,
+		kind: 'hold',
 		target: { reps, weight, weightUnit },
-		reason: `${completed}. PumpPal adds no reps beyond ${policy.maxReps}, so more load is your call.`
+		reason: { code: 'reached_max_reps', sessions, maxReps: policy.maxReps }
 	};
 }
 
-function backOff({ load, warmUp, target: { reps } }: Attempt, policy: ProgressionPolicy) {
+function backOff({ load, warmUp, target: { reps } }: Attempt, policy: ProgressionPolicy): Advice {
 	const { weight, weightUnit } = load;
-	const missed = `Sets fell short of the target ${times(policy.missesBeforeBackOff)} in a row`;
+	const sessions = policy.missesBeforeBackOff;
 	const step = policy.loadStep[weightUnit];
 	const lighter = Math.floor(roundLoad((weight ?? 0) * (1 - policy.backOff)) / step) * step;
 	if (
@@ -191,16 +216,16 @@ function backOff({ load, warmUp, target: { reps } }: Attempt, policy: Progressio
 		isAbove({ ...load, weight: lighter }, warmUp)
 	) {
 		return {
-			kind: 'back_off' as const,
+			kind: 'back_off',
 			target: { reps, weight: lighter, weightUnit },
-			reason: `${missed}, so take about ${percent(policy.backOff)} off and build up again.`
+			reason: { code: 'missed_less_load', sessions, backOff: policy.backOff }
 		};
 	}
 	const fewer = Math.max(1, reps - policy.backOffReps);
 	return {
-		kind: fewer < reps ? ('back_off' as const) : ('hold' as const),
+		kind: fewer < reps ? 'back_off' : 'hold',
 		target: { reps: fewer, weight, weightUnit },
-		reason: fewer < reps ? `${missed}, so aim for fewer reps.` : `${missed}. Stay here for now.`
+		reason: { code: fewer < reps ? 'missed_fewer_reps' : 'missed_at_minimum', sessions }
 	};
 }
 
@@ -222,7 +247,12 @@ export function suggestTarget(
 	if (recent.length < needed) {
 		return {
 			kind: 'none',
-			reason: `Finish ${needed} workouts with recorded sets of this exercise within ${Math.round(policy.recentDays / 7)} weeks to get one. So far: ${recent.length}.`
+			reason: {
+				code: 'too_few_sessions',
+				sessions: recent.length,
+				needed,
+				recentDays: policy.recentDays
+			}
 		};
 	}
 
@@ -232,13 +262,13 @@ export function suggestTarget(
 	if (evidence.some(({ oneRepTarget }) => !oneRepTarget)) {
 		return {
 			kind: 'none',
-			reason: 'Your heaviest sets had different rep targets, so there is no single one to build on.'
+			reason: { code: 'mixed_rep_targets' }
 		};
 	}
 	if (evidence.some(({ load }) => (load.weight === null) !== (latest.load.weight === null))) {
 		return {
 			kind: 'none',
-			reason: 'Recent workouts mix bodyweight and added load, so they cannot be compared.'
+			reason: { code: 'mixed_loads' }
 		};
 	}
 
@@ -250,7 +280,7 @@ export function suggestTarget(
 			kind: 'hold',
 			target: { ...latest.load, reps: latest.target.reps },
 			setCount,
-			reason: 'Some sets fell short of the target last time, so stay here.'
+			reason: { code: 'missed_once' }
 		};
 	}
 
@@ -264,6 +294,6 @@ export function suggestTarget(
 		kind: 'hold',
 		target: { ...latest.load, reps: latest.target.reps },
 		setCount,
-		reason: `All target reps completed ${times(successes)}. Repeat it before adding more.`
+		reason: { code: 'reached_too_few_times', sessions: successes }
 	};
 }

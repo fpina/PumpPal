@@ -1,3 +1,4 @@
+import { say, type Text } from '$lib/i18n/message';
 import { logOperationalFailure } from '$lib/server/operational-log';
 import {
 	previousPerformance,
@@ -19,7 +20,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
-const ALREADY_RECORDED = 'This set is already recorded, so nothing was changed.';
+const ALREADY_RECORDED = say('This set is already recorded, so nothing was changed.');
 
 interface TransitionAction<S extends z.ZodObject> {
 	/** The name in the operational log. */
@@ -32,7 +33,7 @@ interface TransitionAction<S extends z.ZodObject> {
 		input: z.infer<S>
 	) => Promise<TransitionOutcome<string>>;
 	/** What the Athlete reads. */
-	messages: { invalid: string; rejected: string; operational: string };
+	messages: { invalid: Text; rejected: Text; operational: Text };
 	/** Opens the live page, for a form that is on another page too. */
 	opensSession?: boolean;
 }
@@ -69,7 +70,7 @@ function transitionAction<S extends z.ZodObject>({
 		}
 		if (outcome.ok) {
 			if (opensSession) redirect(303, `/workouts/${workoutId}/live`);
-			return { success: true, message: '' };
+			return { success: true, message: '' as const };
 		}
 		const status = outcome.code === 'not_found' ? 404 : 409;
 		const message = outcome.code === 'already_recorded' ? ALREADY_RECORDED : messages.rejected;
@@ -82,15 +83,15 @@ function transitionAction<S extends z.ZodObject>({
 export const load: PageServerLoad = async ({ params, locals }) => {
 	const athleteId = requireAthleteId(locals);
 	const workoutId = positiveRouteId(params.workoutId);
-	if (!workoutId) throw error(404, 'Workout not found.');
+	if (!workoutId) throw error(404, say('Workout not found.'));
 	let workout;
 	try {
 		workout = await trainingQueries.get(athleteId, workoutId);
 	} catch (cause) {
 		logOperationalFailure('training_session.load', cause);
-		throw error(500, 'Could not load this workout.');
+		throw error(500, say('Could not load this workout.'));
 	}
-	if (!workout) throw error(404, 'Workout not found.');
+	if (!workout) throw error(404, say('Workout not found.'));
 	if (workout.lifecycle !== 'active') {
 		return { workout, performance: null, suggestions: {} as TargetSuggestions };
 	}

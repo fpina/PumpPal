@@ -1,8 +1,11 @@
 <script lang="ts">
+	import { useI18n, type Text } from '$lib/i18n';
+
+	const { t } = useI18n();
 	interface Props {
 		/** Text values, so a rejected submission can be shown exactly as it was typed. */
 		values: Record<string, string | undefined>;
-		errors?: Record<string, string[] | undefined>;
+		errors?: Record<string, Text[] | undefined>;
 		/** Ask how many equal sets to add, instead of the position of one. */
 		adding?: boolean;
 	}
@@ -12,7 +15,7 @@
 
 	interface Field {
 		name: string;
-		label: string;
+		label: Text;
 		min?: number;
 		max?: number;
 		step?: string;
@@ -36,7 +39,7 @@
 	{@const error = errors[field.name]?.[0]}
 	{@const errorId = `${id}-${field.name}-error`}
 	<div>
-		<label class="field-label" for={`${id}-${field.name}`}>{field.label}</label>
+		<label class="field-label" for={`${id}-${field.name}`}>{t(field.label)}</label>
 		{#if field.name === 'weightUnit'}
 			<select
 				id={`${id}-weightUnit`}
@@ -64,6 +67,6 @@
 				class="field-control !min-h-11 !px-3 !py-2"
 			/>
 		{/if}
-		{#if error}<p id={errorId} class="field-error">{error}</p>{/if}
+		{#if error}<p id={errorId} class="field-error">{t(error)}</p>{/if}
 	</div>
 {/each}

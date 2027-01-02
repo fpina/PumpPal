@@ -1,6 +1,9 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import { afterNavigate } from '$app/navigation';
 	import { freshness, pageChanged, refreshPage } from './refresh.svelte';
+
+	const { t } = useI18n();
 
 	let refreshing = $state(false);
 
@@ -27,9 +30,9 @@ connection is back.
 <div class="holder" aria-live="polite">
 	{#if freshness.notice}
 		<div class="notice">
-			<p>{freshness.notice}</p>
+			<p>{t(freshness.notice)}</p>
 			<button type="button" class="button-secondary" onclick={refresh} disabled={refreshing}
-				>{refreshing ? 'Refreshing…' : 'Refresh'}</button
+				>{t(refreshing ? 'Refreshing…' : 'Refresh')}</button
 			>
 		</div>
 	{/if}

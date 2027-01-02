@@ -213,14 +213,15 @@ describe('a suggested target', () => {
 		kind: 'increase',
 		target: { reps: 8, weight: 65, weightUnit: 'lb' },
 		setCount: 3,
-		reason: 'All target reps completed twice at 60 lb.'
+		reason: { code: 'reached_load', sessions: 2, weight: 60, weightUnit: 'lb' }
 	};
+	const reason = 'All target reps completed twice at 60 lb.';
 	const sent = () => Object.fromEntries(submissions.mock.lastCall![0]);
 	beforeEach(() => submissions.mockClear());
 
 	it('is explained and changes nothing until it is accepted', async () => {
 		show({ suggestion });
-		expect(screen.getByText(suggestion.reason)).toBeInTheDocument();
+		expect(screen.getByText(reason)).toBeInTheDocument();
 		expect(submissions).not.toHaveBeenCalled();
 
 		await fireEvent.click(screen.getByRole('button', { name: 'Use for 1 set' }));
@@ -239,9 +240,9 @@ describe('a suggested target', () => {
 	it('can be ignored and brought back', async () => {
 		show({ suggestion });
 		await fireEvent.click(screen.getByRole('button', { name: 'Ignore' }));
-		expect(screen.queryByText(suggestion.reason)).not.toBeInTheDocument();
+		expect(screen.queryByText(reason)).not.toBeInTheDocument();
 		await fireEvent.click(screen.getByRole('button', { name: 'Show suggested target' }));
-		expect(screen.getByText(suggestion.reason)).toBeInTheDocument();
+		expect(screen.getByText(reason)).toBeInTheDocument();
 		expect(submissions).not.toHaveBeenCalled();
 	});
 
@@ -261,7 +262,7 @@ describe('a suggested target', () => {
 	});
 
 	it('says why there is none', () => {
-		show({ suggestion: { kind: 'none', reason: 'Not enough yet.' } });
-		expect(screen.getByText('Not enough yet.', { exact: false })).toBeVisible();
+		show({ suggestion: { kind: 'none', reason: { code: 'mixed_loads' } } });
+		expect(screen.getByText(/cannot be compared/)).toBeVisible();
 	});
 });

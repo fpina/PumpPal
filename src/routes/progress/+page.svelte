@@ -3,30 +3,31 @@
 	import { navigating } from '$app/state';
 	import { resolve } from '$app/paths';
 	import EstimatedMaxChart from '$lib/progress/EstimatedMaxChart.svelte';
-	import { formatDay, formatNumber } from '$lib/progress/format';
+	import { say, useI18n } from '$lib/i18n';
 	import VolumeChart from '$lib/progress/VolumeChart.svelte';
-	import {
-		formatConvertedLoad,
-		formatSetPerformance,
-		fromKg,
-		type SetPerformance
-	} from '$lib/training/domain/set-performance';
+	import { convertedLoad, fromKg, type SetPerformance } from '$lib/training/domain/set-performance';
 
 	const ranges = [
-		{ value: '4-weeks', label: '4 weeks' },
-		{ value: '12-weeks', label: '12 weeks' },
-		{ value: 'all-time', label: 'All time' }
+		{ value: '4-weeks', label: say('4 weeks') },
+		{ value: '12-weeks', label: say('12 weeks') },
+		{ value: 'all-time', label: say('All time') }
 	];
 
 	let { data } = $props();
+	const { t, locale, date, number, set, exercise: exerciseLabel } = useI18n();
 
 	const summary = $derived(data.summary);
 	const unit = $derived(data.unit);
 	const selected = $derived(data.selected);
+	const exercises = $derived(
+		data.exercises
+			.map(({ id, name }) => ({ id, name: exerciseLabel(name) }))
+			.toSorted((a, b) => a.name.localeCompare(b.name, locale))
+	);
 	const hasSets = $derived(summary.bars.some(({ kgPerWeek }) => kgPerWeek > 0));
 
 	const load = (kilograms: number, decimals?: number) =>
-		`${formatNumber(fromKg(kilograms, unit), decimals)} ${unit}`;
+		`${number(fromKg(kilograms, unit), decimals)} ${unit}`;
 
 	/** The address of this page with one filter changed. */
 	function address(change: Record<string, string | number>) {
@@ -38,40 +39,42 @@
 	}
 </script>
 
-<svelte:head><title>Your progress · PumpPal</title></svelte:head>
+<svelte:head><title>{t('Your progress')} · PumpPal</title></svelte:head>
 
-{#snippet performance(set: SetPerformance)}
-	{@const converted = formatConvertedLoad(set, unit)}
-	{formatSetPerformance(set)}{#if converted}<small>{converted}</small>{/if}
+{#snippet performance(performed: SetPerformance)}
+	{@const converted = convertedLoad(performed, unit)}
+	{set(performed)}{#if converted !== null}
+		<small>{t('about {weight} {unit}', { weight: converted, unit })}</small>
+	{/if}
 {/snippet}
 
 <div class="space-y-6">
 	<header>
-		<p class="eyebrow">Your progress</p>
-		<h1 class="page-title mt-4">See the work add up</h1>
+		<p class="eyebrow">{t('Your progress')}</p>
+		<h1 class="page-title mt-4">{t('See the work add up')}</h1>
 	</header>
 
 	{#if data.lastTrained === null}
 		<section class="surface px-6 py-14 text-center">
-			<h2 class="text-2xl font-black">Nothing to measure yet</h2>
+			<h2 class="text-2xl font-black">{t('Nothing to measure yet')}</h2>
 			<p class="mx-auto mt-2 max-w-md text-sm leading-6 text-[#9fb0a7]">
-				Record sets in a workout, and your volume, strength, and personal bests show up here.
+				{t('Record sets in a workout, and your volume, strength, and personal bests show up here.')}
 			</p>
-			<a href={resolve('/')} class="button-primary mt-6">Go to your workouts</a>
+			<a href={resolve('/')} class="button-primary mt-6">{t('Go to your workouts')}</a>
 		</section>
 	{:else}
 		<div class="filters">
-			<nav aria-label="Time range">
+			<nav aria-label={t('Time range')}>
 				{#each ranges as { value, label } (value)}
 					<a
 						href={resolve('/progress') + address({ range: value })}
 						data-sveltekit-noscroll
 						data-sveltekit-keepfocus
-						aria-current={data.range === value ? 'true' : undefined}>{label}</a
+						aria-current={data.range === value ? 'true' : undefined}>{t(label)}</a
 					>
 				{/each}
 			</nav>
-			<nav aria-label="Unit">
+			<nav aria-label={t('Unit')}>
 				{#each ['kg', 'lb'] as value (value)}
 					<a
 						href={resolve('/progress') + address({ unit: value })}
@@ -86,49 +89,52 @@
 		<div class="results space-y-6" class:loading={navigating.to?.route.id === '/progress'}>
 			<dl class="cards">
 				<div class="surface">
-					<dt>Completed workouts</dt>
-					<dd>{formatNumber(summary.completedWorkouts, 0)}</dd>
+					<dt>{t('Completed workouts')}</dt>
+					<dd>{number(summary.completedWorkouts, 0)}</dd>
 				</div>
 				<div class="surface">
-					<dt>Workouts per week</dt>
-					<dd>{formatNumber(summary.workoutsPerWeek, 1)}</dd>
+					<dt>{t('Workouts per week')}</dt>
+					<dd>{number(summary.workoutsPerWeek, 1)}</dd>
 				</div>
 				<div class="surface">
-					<dt>Total volume</dt>
-					<dd>{formatNumber(fromKg(summary.volumeKg, unit), 0)} <span>{unit}</span></dd>
+					<dt>{t('Total volume')}</dt>
+					<dd>{number(fromKg(summary.volumeKg, unit), 0)} <span>{unit}</span></dd>
 				</div>
 				<div class="surface">
-					<dt>Personal bests</dt>
-					<dd>{formatNumber(summary.personalBests, 0)}</dd>
+					<dt>{t('Personal bests')}</dt>
+					<dd>{number(summary.personalBests, 0)}</dd>
 				</div>
 			</dl>
 
 			<section class="surface panel" aria-labelledby="volume-heading">
-				<h2 id="volume-heading">Weekly volume</h2>
+				<h2 id="volume-heading">{t('Weekly volume')}</h2>
 				<p class="explanation">
-					Volume is reps × load, added up over completed sets, in {unit}.
+					{t('Volume is reps × load, added up over completed sets, in {unit}.', { unit })}
 					{#if summary.weeksPerBar > 1}
-						Each bar is the average week of {summary.weeksPerBar} weeks.
+						{t('Each bar is the average week of {weeks} weeks.', { weeks: summary.weeksPerBar })}
 					{/if}
 					{#if summary.bars.some(({ inProgress, kgPerWeek }) => inProgress && kgPerWeek > 0)}
-						The striped bar is still in progress.
+						{t('The striped bar is still in progress.')}
 					{/if}
 					{#if summary.setsWithoutLoad > 0}
-						{formatNumber(summary.setsWithoutLoad, 0)} bodyweight {summary.setsWithoutLoad === 1
-							? 'set is'
-							: 'sets are'} not counted, because PumpPal does not know your bodyweight.
+						{t(
+							summary.setsWithoutLoad === 1
+								? '{count} bodyweight set is not counted, because PumpPal does not know your bodyweight.'
+								: '{count} bodyweight sets are not counted, because PumpPal does not know your bodyweight.',
+							{ count: number(summary.setsWithoutLoad, 0) }
+						)}
 					{/if}
 				</p>
 				{#if hasSets}
 					<VolumeChart bars={summary.bars} {unit} />
 					<details>
-						<summary>Show as a table</summary>
+						<summary>{t('Show as a table')}</summary>
 						<table>
-							<thead><tr><th>Weeks</th><th>Volume per week</th></tr></thead>
+							<thead><tr><th>{t('Weeks')}</th><th>{t('Volume per week')}</th></tr></thead>
 							<tbody>
 								{#each summary.bars.toReversed() as bar (bar.from)}
 									<tr>
-										<td>{formatDay(bar.from)} to {formatDay(bar.to)}</td>
+										<td>{t('{from} to {to}', { from: date(bar.from), to: date(bar.to) })}</td>
 										<td>{load(bar.kgPerWeek, 0)}</td>
 									</tr>
 								{/each}
@@ -137,11 +143,13 @@
 					</details>
 				{:else}
 					<p class="empty">
-						No loaded sets in this range. You last trained on {formatDay(data.lastTrained)}.
+						{t('No loaded sets in this range. You last trained on {date}.', {
+							date: date(data.lastTrained)
+						})}
 						{#if data.range !== 'all-time'}
 							<a
 								href={resolve('/progress') + address({ range: 'all-time' })}
-								data-sveltekit-noscroll>Show all time</a
+								data-sveltekit-noscroll>{t('Show all time')}</a
 							>
 						{/if}
 					</p>
@@ -152,9 +160,9 @@
 				{@const { bestLoad, bestEstimatedMax, mostReps, recentSessions, trend } = selected}
 				<section class="surface panel" aria-labelledby="exercise-heading">
 					<div class="exercise-heading">
-						<h2 id="exercise-heading">{selected.exercise.name}</h2>
+						<h2 id="exercise-heading">{exerciseLabel(selected.exercise.name)}</h2>
 						<label>
-							<span class="sr-only">Exercise</span>
+							<span class="sr-only">{t('Exercise')}</span>
 							<select
 								class="field-control"
 								value={selected.exercise.id}
@@ -164,7 +172,7 @@
 										keepFocus: true
 									})}
 							>
-								{#each data.exercises as exercise (exercise.id)}
+								{#each exercises as exercise (exercise.id)}
 									<option value={exercise.id}>{exercise.name}</option>
 								{/each}
 							</select>
@@ -173,62 +181,75 @@
 
 					{#if recentSessions.length === 0}
 						<p class="empty">
-							Not trained in this range. The last time was {formatDay(selected.lastPerformed)}.
+							{t('Not trained in this range. The last time was {date}.', {
+								date: date(selected.lastPerformed)
+							})}
 						</p>
 					{:else}
 						<dl class="bests">
 							{#if bestLoad}
 								<div>
-									<dt>Best load</dt>
+									<dt>{t('Best load')}</dt>
 									<dd>{@render performance(bestLoad)}</dd>
 								</div>
 							{/if}
 							{#if bestEstimatedMax}
 								<div>
-									<dt>Best estimated max</dt>
+									<dt>{t('Best estimated max')}</dt>
 									<dd>
 										{load(bestEstimatedMax.kg, 1)}
-										<small>from {formatSetPerformance(bestEstimatedMax.set)}</small>
+										<small>{t('from {set}', { set: set(bestEstimatedMax.set) })}</small>
 										{#if selected.allTimeEstimatedMax && selected.allTimeEstimatedMax.kg > bestEstimatedMax.kg}
-											<small>All time: {load(selected.allTimeEstimatedMax.kg, 1)}</small>
+											<small
+												>{t('All time: {load}', {
+													load: load(selected.allTimeEstimatedMax.kg, 1)
+												})}</small
+											>
 										{/if}
 									</dd>
 								</div>
 							{:else if mostReps}
 								<div>
-									<dt>Most reps</dt>
+									<dt>{t('Most reps')}</dt>
 									<dd>{@render performance(mostReps)}</dd>
 								</div>
 							{/if}
 						</dl>
 
 						{#if trend.points.length > 0}
-							<h3>Estimated max over time</h3>
+							<h3>{t('Estimated max over time')}</h3>
 							<p class="explanation">
-								The one-rep max your best set points to: load × (1 + reps ÷ 30). It is less exact
-								above about 10 reps.
-								{#if trend.points.length === 1}One more workout starts a trend.{/if}
+								{t(
+									'The one-rep max your best set points to: load × (1 + reps ÷ 30). It is less exact above about 10 reps.'
+								)}
+								{#if trend.points.length === 1}{t('One more workout starts a trend.')}{/if}
 								{#if trend.weeksPerPoint === 1}
-									Each point is your best workout of a week.
+									{t('Each point is your best workout of a week.')}
 								{:else if trend.weeksPerPoint}
-									Each point is your best workout in {trend.weeksPerPoint} weeks.
+									{t('Each point is your best workout in {weeks} weeks.', {
+										weeks: trend.weeksPerPoint
+									})}
 								{/if}
 							</p>
 							<EstimatedMaxChart sessions={trend.points} {unit} />
 						{:else}
-							<p class="explanation">An estimated max needs a set with a load.</p>
+							<p class="explanation">{t('An estimated max needs a set with a load.')}</p>
 						{/if}
 
-						<h3>Recent workouts</h3>
+						<h3>{t('Recent workouts')}</h3>
 						<div class="overflow-x-auto">
 							<table>
 								<thead>
-									<tr><th>Date</th><th>Best set</th><th>Sets</th><th>Volume</th></tr>
+									<tr>
+										<th>{t('Date')}</th><th>{t('Best set')}</th><th>{t('Sets')}</th><th
+											>{t('Volume')}</th
+										>
+									</tr>
 								</thead>
 								<tbody>
 									{#each recentSessions as session (session.sessionId)}
 										<tr>
-											<td>{formatDay(session.date)}</td>
+											<td>{date(session.date)}</td>
 											<td>{@render performance(session.topSet)}</td>
 											<td>{session.setCount}</td>
 											<td>{session.volumeKg > 0 ? load(session.volumeKg, 0) : '—'}</td>
@@ -239,7 +260,10 @@
 						</div>
 						{#if selected.sessionCount > recentSessions.length}
 							<p class="explanation mt-3">
-								The latest {recentSessions.length} of {formatNumber(selected.sessionCount, 0)} workouts.
+								{t('The latest {shown} of {total} workouts.', {
+									shown: recentSessions.length,
+									total: number(selected.sessionCount, 0)
+								})}
 							</p>
 						{/if}
 					{/if}

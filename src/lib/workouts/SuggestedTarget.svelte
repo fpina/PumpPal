@@ -1,8 +1,12 @@
 <script lang="ts">
+	import { say, useI18n } from '$lib/i18n';
 	import type { ExerciseView } from '$lib/training/application/read-models';
 	import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
 	import ActionForm from './ActionForm.svelte';
+	import { suggestionReason } from './explanations';
 	import { suggestedChange } from './suggested-change';
+
+	const { t, set } = useI18n();
 
 	interface Props {
 		entry: ExerciseView;
@@ -14,7 +18,11 @@
 	let ignored = $state(false);
 	let adjusting = $state(false);
 
-	const kinds = { increase: 'Move up', hold: 'Hold', back_off: 'Back off' };
+	const kinds = {
+		increase: say('Move up'),
+		hold: say('Hold'),
+		back_off: say('Back off')
+	};
 
 	const change = $derived(
 		suggestion.kind === 'none' ? null : suggestedChange(entry.sets, suggestion.target)
@@ -23,30 +31,37 @@
 		if (suggestion.kind === 'none' || !change) return '';
 		const { working } = change;
 		const count = working.length || suggestion.setCount;
-		const sets = `${count} ${count === 1 ? 'set' : 'sets'}`;
-		if (working.length === 0) return `Add ${sets}`;
-		if (working.length === entry.sets.length) return `Use for ${sets}`;
-		return `Use for the heaviest ${count === 1 ? 'set' : sets}`;
+		const isOne = count === 1;
+		if (working.length === 0) return t(isOne ? 'Add {count} set' : 'Add {count} sets', { count });
+		if (working.length === entry.sets.length) {
+			return t(isOne ? 'Use for {count} set' : 'Use for {count} sets', { count });
+		}
+		return isOne
+			? t('Use for the heaviest set')
+			: t('Use for the heaviest {count} sets', { count });
 	});
 </script>
 
 {#if suggestion.kind === 'none'}
-	<p class="none"><strong>No suggested target.</strong> {suggestion.reason}</p>
+	<p class="none">
+		<strong>{t('No suggested target.')}</strong>
+		{t(suggestionReason(suggestion.reason))}
+	</p>
 {:else if ignored}
 	<button type="button" class="link mb-4" onclick={() => (ignored = false)}
-		>Show suggested target</button
+		>{t('Show suggested target')}</button
 	>
 {:else}
 	<section class="suggestion" aria-labelledby={`${id}-title`}>
 		<div>
 			<p id={`${id}-title`} class="title">
-				Suggested target <span class={suggestion.kind}>{kinds[suggestion.kind]}</span>
+				{t('Suggested target')} <span class={suggestion.kind}>{t(kinds[suggestion.kind])}</span>
 			</p>
-			<p class="target">{change?.targetText}</p>
-			<p class="reason">{suggestion.reason}</p>
+			<p class="target">{set(suggestion.target)}</p>
+			<p class="reason">{t(suggestionReason(suggestion.reason))}</p>
 		</div>
 		{#if change?.alreadyPlanned}
-			<p class="planned">✓ Already your target</p>
+			<p class="planned">{t('✓ Already your target')}</p>
 		{:else}
 			<ActionForm
 				action="?/setWorkingTarget"
@@ -60,7 +75,7 @@
 				{#if adjusting}
 					<div class="fields">
 						<label>
-							<span class="field-label">Reps</span>
+							<span class="field-label">{t('Reps')}</span>
 							<input
 								type="number"
 								name="reps"
@@ -72,14 +87,16 @@
 							/>
 						</label>
 						<label>
-							<span class="field-label">Load ({suggestion.target.weightUnit})</span>
+							<span class="field-label"
+								>{t('Load ({unit})', { unit: suggestion.target.weightUnit })}</span
+							>
 							<input
 								type="number"
 								name="weight"
 								min="0"
 								step="0.01"
 								inputmode="decimal"
-								placeholder="Bodyweight"
+								placeholder={t('Bodyweight')}
 								value={suggestion.target.weight ?? ''}
 								class="field-control"
 							/>
@@ -92,9 +109,11 @@
 				<div class="actions">
 					<button type="submit" class="button-primary !min-h-11 !py-2">{scope}</button>
 					<button type="button" class="link" onclick={() => (adjusting = !adjusting)}
-						>{adjusting ? 'Cancel' : 'Adjust'}</button
+						>{t(adjusting ? 'Cancel' : 'Adjust')}</button
 					>
-					<button type="button" class="link muted" onclick={() => (ignored = true)}>Ignore</button>
+					<button type="button" class="link muted" onclick={() => (ignored = true)}
+						>{t('Ignore')}</button
+					>
 				</div>
 			</ActionForm>
 		{/if}

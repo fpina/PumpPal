@@ -1,14 +1,12 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import { daysBetween } from '$lib/training/domain/calendar';
-	import {
-		formatSetPerformance,
-		fromKg,
-		type WeightUnit
-	} from '$lib/training/domain/set-performance';
+	import { fromKg, type WeightUnit } from '$lib/training/domain/set-performance';
 	import type { SessionPerformance } from '$lib/training/domain/training-progress';
 	import { axisTicks } from './axis';
 	import ChartFrame from './ChartFrame.svelte';
-	import { formatDay, formatNumber } from './format';
+
+	const { t, date, number, set } = useI18n();
 
 	interface Props {
 		/** By Workout Date, each with an estimated max. */
@@ -27,8 +25,8 @@
 		sessions.map((session, index) => ({
 			x: days === 0 ? 0.5 : daysBetween(sessions[0].date, session.date) / days,
 			y: height(values[index]),
-			title: formatDay(session.date),
-			lines: [`${formatNumber(values[index], 1)} ${unit}`, formatSetPerformance(session.topSet)]
+			title: date(session.date),
+			lines: [`${number(values[index], 1)} ${unit}`, set(session.topSet)]
 		}))
 	);
 	const path = $derived(
@@ -36,16 +34,16 @@
 	);
 	const axisLabels = $derived(
 		days === 0
-			? ['', formatDay(sessions[0].date), '']
-			: [formatDay(sessions[0].date), formatDay(sessions.at(-1)!.date)]
+			? ['', date(sessions[0].date), '']
+			: [date(sessions[0].date), date(sessions.at(-1)!.date)]
 	);
 </script>
 
 <ChartFrame
-	label="Estimated max over time"
+	label={t('Estimated max over time')}
 	{points}
 	{ticks}
-	formatTick={(value) => formatNumber(value, 1)}
+	formatTick={(value) => number(value, 1)}
 	{axisLabels}
 >
 	{#snippet marks(active)}

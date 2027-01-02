@@ -1,7 +1,10 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import type { Snippet } from 'svelte';
 	import ActionForm from './ActionForm.svelte';
 	import Dialog from './Dialog.svelte';
+
+	const { t } = useI18n();
 
 	interface Props {
 		action: string;
@@ -53,7 +56,7 @@
 	{#snippet children(close)}
 		<p class="consequence">{consequence}</p>
 		<div class="answers">
-			<button type="button" class="button-ghost" onclick={close}>Cancel</button>
+			<button type="button" class="button-ghost" onclick={close}>{t('Cancel')}</button>
 			<button type="button" class="confirm" onclick={() => confirm(close)}>{confirmLabel}</button>
 		</div>
 	{/snippet}

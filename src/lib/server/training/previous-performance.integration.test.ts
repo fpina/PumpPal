@@ -53,7 +53,7 @@ describe('Previous Performance', () => {
 		expect(sets).toEqual([
 			{
 				previous: { reps: 8, weight: 100, weightUnit: 'kg' },
-				comparison: { direction: 'up', label: 'Up 2.5 kg' },
+				comparison: { direction: 'up', change: 'load', amount: 2.5, weightUnit: 'kg' },
 				personalBest: 'load'
 			},
 			// Skipped last time, and only repeats the best already set today.
@@ -91,8 +91,8 @@ describe('Previous Performance', () => {
 		]);
 
 		expect((await compare(athlete.id, today)).sets).toMatchObject([
-			{ comparison: { label: 'Up 5 kg' }, personalBest: null },
-			{ comparison: { label: 'Up 20 kg' }, personalBest: 'reps' }
+			{ comparison: { change: 'load', amount: 5, weightUnit: 'kg' }, personalBest: null },
+			{ comparison: { change: 'load', amount: 20, weightUnit: 'kg' }, personalBest: 'reps' }
 		]);
 	});
 
@@ -121,12 +121,12 @@ describe('Previous Performance', () => {
 		expect((await compare(athlete.id, today)).sets).toEqual([
 			{
 				previous: { reps: 8, weight: 185, weightUnit: 'lb' },
-				comparison: { direction: 'same', label: 'Same as last time' },
+				comparison: { direction: 'same', change: 'none' },
 				personalBest: null
 			},
 			{
 				previous: { reps: 8, weight: 185, weightUnit: 'lb' },
-				comparison: { direction: 'up', label: 'Up 1.1 kg' },
+				comparison: { direction: 'up', change: 'load', amount: 1.1, weightUnit: 'kg' },
 				personalBest: 'load'
 			}
 		]);
@@ -160,7 +160,7 @@ describe('Previous Performance', () => {
 
 		expect(await compare(athlete.id, reopened)).toMatchObject({
 			lastPerformed: { [squat.id]: '2026-07-01' },
-			sets: [{ comparison: { label: 'Up 5 kg' }, personalBest: 'load' }]
+			sets: [{ comparison: { change: 'load', amount: 5, weightUnit: 'kg' }, personalBest: 'load' }]
 		});
 	});
 

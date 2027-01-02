@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import { fromKg, type WeightUnit } from '$lib/training/domain/set-performance';
 	import type { VolumeBar } from '$lib/training/domain/training-progress';
 	import { axisTicks } from './axis';
 	import ChartFrame from './ChartFrame.svelte';
-	import { formatDay, formatNumber } from './format';
+
+	const { t, date, number } = useI18n();
 
 	interface Props {
 		bars: VolumeBar[];
@@ -17,18 +19,19 @@
 	const points = $derived(
 		bars.map((bar, index) => ({
 			x: (index + 0.5) / bars.length,
-			title: `${formatDay(bar.from)} to ${formatDay(bar.to)}${bar.inProgress ? ', in progress' : ''}`,
-			lines: [`${formatNumber(volumes[index])} ${unit}`]
+			title: t(bar.inProgress ? '{from} to {to}, in progress' : '{from} to {to}', {
+				from: date(bar.from),
+				to: date(bar.to)
+			}),
+			lines: [`${number(volumes[index])} ${unit}`]
 		}))
 	);
 	const axisLabels = $derived(
-		bars.length > 1
-			? [formatDay(bars[0].from), formatDay(bars.at(-1)!.from)]
-			: [formatDay(bars[0].from)]
+		bars.length > 1 ? [date(bars[0].from), date(bars.at(-1)!.from)] : [date(bars[0].from)]
 	);
 </script>
 
-<ChartFrame label="Weekly volume" {points} {ticks} formatTick={formatNumber} {axisLabels}>
+<ChartFrame label={t('Weekly volume')} {points} {ticks} formatTick={number} {axisLabels}>
 	{#snippet marks(active)}
 		<div class="bars">
 			{#each volumes as volume, index (bars[index].from)}
