@@ -58,7 +58,7 @@ describe('workout validation', () => {
 		const set = {
 			workoutExerciseId: '2',
 			knownSetCount: '0',
-			setNumber: '1',
+			setCount: '3',
 			reps: '8',
 			weightUnit: 'kg'
 		};
@@ -70,14 +70,12 @@ describe('workout validation', () => {
 	it('accepts form-shaped workout and set values', () => {
 		const workout = createWorkoutSchema.safeParse({
 			creationToken: crypto.randomUUID(),
-			name: 'Push day',
-			date: '2026-07-11',
-			notes: ''
+			date: '2026-07-11'
 		});
 		const workoutSet = addSetSchema.safeParse({
 			workoutExerciseId: '2',
 			knownSetCount: '0',
-			setNumber: '1',
+			setCount: '3',
 			reps: '8',
 			weight: '72.5',
 			weightUnit: 'kg',

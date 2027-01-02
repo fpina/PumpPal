@@ -5,10 +5,10 @@
 	interface Props {
 		clock: SessionClock;
 		/** What to do when rest is over. */
-		upNext: { setTargetId: number; description: string; canActivate: boolean } | null;
+		next?: string;
 	}
 
-	let { clock, upNext }: Props = $props();
+	let { clock, next }: Props = $props();
 </script>
 
 <!-- The region outlives the card, and the ticking digits stay out of it: only news is read out. -->
@@ -21,19 +21,13 @@
 				<span>{clock.rest === 'resting' ? 'Rest timer' : 'Rest complete'}</span>
 				<strong role="timer">{clock.restRemaining}</strong>
 			</p>
-			{#if upNext}<p class="next">Next: {upNext.description}</p>{/if}
+			{#if next}<p class="next">Next: {next}</p>{/if}
 		</div>
-		{#if clock.rest === 'over' && upNext?.canActivate}
-			<ActionForm action="?/activateSetTarget" fields={{ setId: upNext.setTargetId }}>
-				<button type="submit" class="button-primary">Start next set</button>
-			</ActionForm>
-		{:else}
-			<ActionForm action="?/dismissRest">
-				<button type="submit" class="button-ghost"
-					>{clock.rest === 'resting' ? 'Skip rest' : 'Dismiss'}</button
-				>
-			</ActionForm>
-		{/if}
+		<ActionForm action="?/dismissRest">
+			<button type="submit" class="button-ghost"
+				>{clock.rest === 'resting' ? 'Skip rest' : 'Dismiss'}</button
+			>
+		</ActionForm>
 	</aside>
 {/if}
 

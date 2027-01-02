@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { formatSetPerformance } from '$lib/training/domain/set-performance';
-	import { formatWorkoutDate } from '$lib/workout-date';
+	import { formatWorkoutDate, workoutTitle } from '$lib/workout-date';
 	import ActionForm from '$lib/workouts/ActionForm.svelte';
 	import ConfirmForm from '$lib/workouts/ConfirmForm.svelte';
 	import { keepScreenAwake } from '$lib/workouts/keep-awake.svelte';
 	import LiveSet from '$lib/workouts/LiveSet.svelte';
 	import RestTimer from '$lib/workouts/RestTimer.svelte';
 	import { SessionClock } from '$lib/workouts/session-clock.svelte';
+	import { untrack } from 'svelte';
 
 	let { data, form } = $props();
 
@@ -32,9 +33,24 @@
 		const { target, exerciseName } = next;
 		return {
 			setTargetId: target.id,
-			description: `${exerciseName}, set ${target.setNumber}, ${formatSetPerformance(target)}`,
-			canActivate: target.capabilities.canActivate
+			description: `${exerciseName}, set ${target.setNumber}, ${formatSetPerformance(target)}`
 		};
+	});
+	const DOUBLE_TAP_MS = 1_000;
+	/**
+	 * When the set to do changes, one set closes and another opens. For a moment, the second half of a
+	 * double tap would land on whatever moved under the finger.
+	 */
+	let settling = $state(false);
+	// On its own, so that a refresh that leaves the set to do unchanged does not cut this short.
+	const nextId = $derived(upNext?.setTargetId);
+	let settledOn = untrack(() => nextId);
+	$effect(() => {
+		if (nextId === settledOn) return;
+		settledOn = nextId;
+		settling = true;
+		const timeout = setTimeout(() => (settling = false), DOUBLE_TAP_MS);
+		return () => clearTimeout(timeout);
 	});
 	/** The set that the last submission was about, when it is still here to say so. */
 	const rejectedSetId = $derived.by(() => {
@@ -46,11 +62,11 @@
 	const finishConsequence = $derived(
 		(openCount > 0
 			? `${openCount} ${openCount === 1 ? 'set has' : 'sets have'} no result yet. `
-			: '') + 'Editing is locked until you reopen the session.'
+			: '') + 'You can continue this workout later, but its plan stays as it is.'
 	);
 </script>
 
-<svelte:head><title>Live training · {workout.name || 'Workout'}</title></svelte:head>
+<svelte:head><title>Live training · {workoutTitle(workout)}</title></svelte:head>
 
 <div class="live-shell">
 	<header class="live-header">
@@ -60,10 +76,10 @@
 		<div class="live-heading">
 			<div>
 				<p class="eyebrow">Live training</p>
-				<h1>{workout.name || 'Untitled workout'}</h1>
+				<h1>{workoutTitle(workout)}</h1>
 			</div>
 			<div class="session-clock" role="timer" aria-label={`Workout duration ${clock.elapsed}`}>
-				<span>Session</span><strong>{clock.elapsed}</strong>
+				<span>Time</span><strong>{clock.elapsed}</strong>
 			</div>
 		</div>
 		<div class="progress-track" aria-hidden="true">
@@ -72,7 +88,7 @@
 		<p class="progress-label">{completedCount} / {sets.length} sets complete</p>
 	</header>
 
-	<RestTimer {clock} {upNext} />
+	<RestTimer {clock} next={upNext?.description} />
 
 	{#if form?.message && !rejectedSetId}
 		<p class="status-message" role="alert">{form.message}</p>
@@ -82,26 +98,23 @@
 		<section class="start-card surface sport-stripe">
 			<p class="eyebrow">Ready when you are</p>
 			<h2>Start strong.</h2>
-			<p>Your targets are set. Starting records the session time and unlocks set tracking.</p>
+			<p>Starting runs the clock, and you record each set with one tap.</p>
 			<ActionForm action="?/start" fields={{ workoutId: workout.id }}>
-				<button type="submit" class="button-primary">Start Training Session</button>
+				<button type="submit" class="button-primary">Start training</button>
 			</ActionForm>
 		</section>
 	{:else if workout.capabilities.canReopen}
 		<section class="start-card surface">
-			<p class="eyebrow">Training Session finished</p>
-			<h2>Session locked.</h2>
+			<p class="eyebrow">Well done</p>
+			<h2>Workout finished.</h2>
 			<p>
 				Finished in {clock.elapsed} with {completedCount} completed {completedCount === 1
 					? 'set'
 					: 'sets'}.
 			</p>
-			<p>
-				{workout.segmentCount}
-				{workout.segmentCount === 1 ? 'Training Segment' : 'Training Segments'}
-			</p>
+			{#if workout.segmentCount > 1}<p>Trained in {workout.segmentCount} parts.</p>{/if}
 			<ActionForm action="?/reopen" fields={{ workoutId: workout.id }}>
-				<button type="submit" class="button-secondary">Reopen Training Session</button>
+				<button type="submit" class="button-secondary">Continue this workout</button>
 			</ActionForm>
 		</section>
 	{:else}
@@ -127,10 +140,13 @@
 					</header>
 					<div class="set-stack">
 						{#each entry.sets as target (target.id)}
+							{@const suggestion = data.suggestions[entry.exercise.id]}
 							<LiveSet
 								{target}
 								history={data.performance?.sets[target.id]}
-								isNext={target.id === upNext?.setTargetId}
+								isNext={target.id === nextId}
+								{settling}
+								advice={suggestion && { entry, suggestion }}
 								problem={target.id === rejectedSetId ? form?.message : undefined}
 							/>
 						{/each}
@@ -143,12 +159,12 @@
 				<ConfirmForm
 					action="?/finish"
 					fields={{ workoutId: workout.id }}
-					question="Finish this session?"
+					question="Finish this workout?"
 					consequence={finishConsequence}
 					confirmLabel="Finish now"
 					class="finish"
 				>
-					Finish Training Session
+					Finish workout
 				</ConfirmForm>
 			</div>
 		{/if}

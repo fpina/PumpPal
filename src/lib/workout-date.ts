@@ -45,3 +45,10 @@ export function formatWorkoutDate(
 		day: 'numeric'
 	}).format(date);
 }
+
+/** The name of a workout, or one made from its Workout Date while it has none. */
+export function workoutTitle({ name, date }: { name: string | null; date: string }) {
+	if (name?.trim()) return name.trim();
+	const weekday = new Intl.DateTimeFormat('en', { timeZone: 'UTC', weekday: 'long' });
+	return `${weekday.format(new Date(`${date}T00:00:00Z`))} workout`;
+}

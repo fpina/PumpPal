@@ -55,8 +55,7 @@
 		<section class="surface px-6 py-14 text-center">
 			<h2 class="text-2xl font-black">Nothing to measure yet</h2>
 			<p class="mx-auto mt-2 max-w-md text-sm leading-6 text-[#9fb0a7]">
-				Record sets in a Training Session and your volume, strength, and Personal Bests show up
-				here.
+				Record sets in a workout, and your volume, strength, and personal bests show up here.
 			</p>
 			<a href={resolve('/')} class="button-primary mt-6">Go to your workouts</a>
 		</section>
@@ -99,7 +98,7 @@
 					<dd>{formatNumber(fromKg(summary.volumeKg, unit), 0)} <span>{unit}</span></dd>
 				</div>
 				<div class="surface">
-					<dt>Personal Bests</dt>
+					<dt>Personal bests</dt>
 					<dd>{formatNumber(summary.personalBests, 0)}</dd>
 				</div>
 			</dl>
@@ -208,11 +207,11 @@
 							<p class="explanation">
 								The one-rep max your best set points to: load × (1 + reps ÷ 30). It is less exact
 								above about 10 reps.
-								{#if trend.points.length === 1}One more session starts a trend.{/if}
+								{#if trend.points.length === 1}One more workout starts a trend.{/if}
 								{#if trend.weeksPerPoint === 1}
-									Each point is the best session of a week.
+									Each point is your best workout of a week.
 								{:else if trend.weeksPerPoint}
-									Each point is the best session in {trend.weeksPerPoint} weeks.
+									Each point is your best workout in {trend.weeksPerPoint} weeks.
 								{/if}
 							</p>
 							<EstimatedMaxChart sessions={trend.points} {unit} />
@@ -220,7 +219,7 @@
 							<p class="explanation">An estimated max needs a set with a load.</p>
 						{/if}
 
-						<h3>Recent sessions</h3>
+						<h3>Recent workouts</h3>
 						<div class="overflow-x-auto">
 							<table>
 								<thead>
@@ -240,7 +239,7 @@
 						</div>
 						{#if selected.sessionCount > recentSessions.length}
 							<p class="explanation mt-3">
-								The latest {recentSessions.length} of {formatNumber(selected.sessionCount, 0)} sessions.
+								The latest {recentSessions.length} of {formatNumber(selected.sessionCount, 0)} workouts.
 							</p>
 						{/if}
 					{/if}

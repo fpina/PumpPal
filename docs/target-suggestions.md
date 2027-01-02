@@ -1,6 +1,11 @@
 # Target Suggestions
 
-A Target Suggestion is an optional next target for one exercise. It appears while an Athlete plans a workout that has not started. Nothing changes until they accept it; they can adjust it first or ignore it.
+A Target Suggestion is an optional next target for one exercise. Nothing changes until the Athlete accepts it. It appears in two places:
+
+- **While planning** a workout that has not started. They can adjust it first or ignore it.
+- **While training**, at the working sets of the exercise, because "Train again" starts a workout without showing its plan. It is gone once a working set has a Set Result, and it is not shown when there is nothing to change.
+
+Accepting changes the Set Targets of all working sets, so the next repetition of the workout starts from them.
 
 The algorithm is `suggestTarget` in `src/lib/training/domain/target-suggestion.ts`. It is a pure function: the same sessions, date, and policy always give the same answer. It never sees who the Athlete is, and it is not coaching or medical advice.
 

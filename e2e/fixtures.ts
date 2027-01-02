@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test as base, type Page } from '@playwright/test';
+import { expect, test as base, type Locator, type Page } from '@playwright/test';
 import { deleteAthletesByEmail } from '../tests/harness/database';
 import { databaseUrlFor } from '../tests/harness/environment';
 
@@ -62,3 +62,49 @@ export const test = base.extend<{ athlete: BrowserAthleteHarness }>({
 });
 
 export { expect };
+
+/** Starts a workout for today and leaves the page ready for its first exercise. */
+export async function newWorkout(page: Page, details: { name?: string; notes?: string } = {}) {
+	await page.getByRole('button', { name: /^New/ }).click();
+	await expect(page).toHaveURL(/\/workouts\/\d+$/);
+	if (!details.name && !details.notes) return;
+	await page.getByText('Name, date & notes').click();
+	if (details.name) await page.getByLabel('Workout name').fill(details.name);
+	if (details.notes) await page.getByLabel('Notes', { exact: true }).fill(details.notes);
+	await page.getByRole('button', { name: 'Save workout' }).click();
+	await expect(page.getByRole('status')).toHaveText('Workout updated.');
+	await page.getByText('Name, date & notes').click();
+}
+
+/** Adds an exercise that the Athlete finds in the Exercise Catalog. */
+export async function addExercise(page: Page, name: string) {
+	const count = await page.locator('article h3').count();
+	await page.getByLabel('Find or create an exercise').fill(name);
+	await page.getByRole('button', { name: `Add ${name}`, exact: true }).click();
+	await expect(page.locator('article h3')).toHaveCount(count + 1);
+}
+
+/** Adds equal sets to the exercise in `scope`, or to the only one on the page. */
+export async function addSets(
+	scope: Page | Locator,
+	{ sets = 1, ...values }: { sets?: number; reps: number; weight?: number; rest?: number }
+) {
+	const form = scope.locator('form[action="?/addSet"]');
+	const listed = scope.locator('.sets li');
+	const count = await listed.count();
+	await form.getByLabel('Sets').fill(String(sets));
+	await form.getByLabel('Reps').fill(String(values.reps));
+	if (values.weight !== undefined) await form.getByLabel('Weight').fill(String(values.weight));
+	if (values.rest !== undefined) await form.getByLabel('Rest').fill(String(values.rest));
+	await form.getByRole('button').click();
+	await expect(listed).toHaveCount(count + sets);
+}
+
+/** Adds an exercise that is not in the Exercise Catalog yet. */
+export async function createExercise(page: Page, name: string, muscleGroup?: string) {
+	const count = await page.locator('article h3').count();
+	await page.getByLabel('Find or create an exercise').fill(name);
+	if (muscleGroup) await page.getByLabel(/^Muscle group —/).fill(muscleGroup);
+	await page.getByRole('button', { name: `Create “${name}”` }).click();
+	await expect(page.locator('article h3')).toHaveCount(count + 1);
+}

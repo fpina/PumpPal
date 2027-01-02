@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { createExercise, expect, test } from './fixtures';
 
 const PAGE_DATA = '**/__data.json*';
 
@@ -24,17 +24,16 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 	const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 	await athlete.register({ name: 'Weak Signal Athlete', emailPrefix: `weak-${suffix}` });
 
+	const newWorkout = page.getByRole('button', { name: /^New/ });
 	await test.step('creating a workout again after a lost answer opens the first one', async () => {
-		await page.getByRole('link', { name: /New workout/i }).click();
-		await page.getByLabel('Workout name').fill('Basement gym');
 		await loseNextAnswer(page, 'create');
-		await page.getByRole('button', { name: /Save & build workout/i }).click();
+		await newWorkout.click();
 		await expect(page.getByRole('alert')).toContainText('could not be reached');
-		await page.getByRole('button', { name: /Save & build workout/i }).click();
+		await newWorkout.click();
 		await expect(page).toHaveURL(/\/workouts\/\d+$/);
 		const workoutUrl = page.url();
 		await page.goto('/');
-		await expect(page.getByRole('link', { name: /Basement gym/ })).toHaveCount(1);
+		await expect(page.getByText('1 workout', { exact: true })).toBeVisible();
 		await page.goto(workoutUrl);
 	});
 
@@ -43,9 +42,9 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 	const addSet = page.getByRole('button', { name: 'Add set' });
 	await test.step('adding a set again after a lost answer adds it once', async () => {
 		await page.waitForLoadState('networkidle');
-		await page.getByLabel('Exercise name').fill(`Basement squat ${suffix}`);
-		await page.getByRole('button', { name: 'Create & add' }).click();
+		await createExercise(page, `Basement squat ${suffix}`);
 		await expect(exercises).toHaveCount(1);
+		await page.getByLabel('Sets', { exact: true }).fill('1');
 		await page.getByLabel('Reps').fill('8');
 		await page.getByLabel('Weight').fill('100');
 		await loseNextAnswer(page, 'addSet');
@@ -64,30 +63,31 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 		await addSet.click();
 		await expect(sets).toHaveCount(3);
 		await expect(page.getByRole('alert')).toContainText('The sets have changed');
-		await expect(sets.nth(2)).toContainText('5 reps');
+		await expect(sets.nth(2)).toContainText('5 × ');
 	});
 
 	await test.step('adding from the catalog again after a lost answer adds it once', async () => {
-		await page.getByLabel('Choose exercise').selectOption({ index: 1 });
-		await page.getByLabel('Notes — optional').fill('Finisher');
+		const add = page.getByRole('button', { name: 'Add Bench press', exact: true });
+		await page.getByText('Add it with a note').click();
+		await page.getByLabel('Note for the next exercise').fill('Finisher');
 		await loseNextAnswer(page, 'addExercise');
-		await page.getByRole('button', { name: 'Add from Catalog' }).click();
+		await add.click();
 		await expect(page.getByText('could not be reached')).toBeVisible();
-		await page.getByRole('button', { name: 'Add from Catalog' }).click();
+		await add.click();
 		await expect(page.getByRole('status')).toHaveText('Exercise added.');
 		await expect(exercises).toHaveCount(2);
+		await expect(page.getByText('Finisher')).toHaveCount(1);
 	});
 
-	await page.getByRole('link', { name: 'Start Training Session' }).click();
-	await page.getByRole('button', { name: 'Start Training Session' }).click();
+	await page.getByRole('button', { name: 'Start training' }).click();
+	await expect(page).toHaveURL(/\/live$/);
 	const liveUrl = page.url();
 	const liveSet = page.locator('.live-set');
-	const record = page.getByRole('button', { name: 'Record Set Result' });
+	const record = page.getByRole('button', { name: /^Done/ });
 	const notice = page.getByText('Your change is saved.');
 	const busy = page.locator('form[aria-busy="true"]');
 
 	await test.step('the page stays when the signal drops right after a set is saved', async () => {
-		await liveSet.first().getByRole('button', { name: 'Activate Set Target' }).click();
 		await expect(record).toBeVisible();
 		await page.route(PAGE_DATA, (route) => route.abort('internetdisconnected'));
 		await record.click();
@@ -109,7 +109,10 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 		await page.reload({ waitUntil: 'networkidle' });
 		await page.route(PAGE_DATA, () => {});
 		const refresh = page.waitForRequest(PAGE_DATA);
-		await liveSet.nth(1).getByRole('button', { name: 'Activate Set Target' }).click();
+		await liveSet
+			.nth(2)
+			.getByRole('button', { name: /Do now/ })
+			.click();
 		await refresh;
 		await expect(busy).toHaveCount(1);
 		await page.clock.runFor(15_000);
@@ -117,7 +120,8 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 		await expect(busy).toHaveCount(0);
 		await page.unroute(PAGE_DATA);
 		await page.evaluate(() => window.dispatchEvent(new Event('online')));
-		await expect(record).toBeVisible();
+		await expect(liveSet.nth(2).getByRole('button', { name: /^Done/ })).toBeVisible();
+		await page.clock.runFor(1_000);
 		await expect(notice).toHaveCount(0);
 	});
 
@@ -127,26 +131,25 @@ test('a weak connection never loses the page, a set, or adds one twice', async (
 		await record.click();
 		await expect(page.getByText('2 / 3 sets complete')).toBeVisible();
 		await staleTab.getByLabel('Reps').fill('3');
-		await staleTab.getByRole('button', { name: 'Record Set Result' }).click();
-		const staleSet = staleTab.locator('.live-set').nth(1);
-		await expect(staleSet.getByRole('alert')).toContainText('already has a Set Result');
+		await staleTab.getByRole('button', { name: /^Done/ }).click();
+		const staleSet = staleTab.locator('.live-set').nth(2);
+		await expect(staleSet.getByRole('alert')).toContainText('already recorded');
 		await expect(staleTab.getByRole('alert')).toHaveCount(1);
-		await expect(staleSet).toContainText('8 × 100 kg');
+		await expect(staleSet).toContainText('5 × 100 kg');
 	});
 
 	await test.step('a next page that never loads can be asked for again', async () => {
-		await page.goto('/workouts/new', { waitUntil: 'networkidle' });
-		await page.getByLabel('Workout name').fill('Stairwell gym');
+		await page.goto('/', { waitUntil: 'networkidle' });
 		let requests = 0;
 		await page.route(PAGE_DATA, (route) => (++requests === 1 ? undefined : route.continue()));
 		const nextPage = page.waitForRequest(PAGE_DATA);
-		await page.getByRole('button', { name: /Save & build workout/i }).click();
+		await newWorkout.click();
 		await nextPage;
 		await page.clock.runFor(15_000);
 		await expect(page.getByRole('alert')).toContainText('This is saved');
-		await page.getByRole('button', { name: /Save & build workout/i }).click();
+		await newWorkout.click();
 		await expect(page).toHaveURL(/\/workouts\/\d+$/);
 		await page.goto('/');
-		await expect(page.getByRole('link', { name: /Stairwell gym/ })).toHaveCount(1);
+		await expect(page.getByText('2 workouts', { exact: true })).toBeVisible();
 	});
 });

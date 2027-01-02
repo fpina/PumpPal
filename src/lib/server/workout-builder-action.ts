@@ -2,6 +2,7 @@ import type {
 	WorkoutBuilderCommand,
 	WorkoutBuilderOutcome
 } from '$lib/training/application/workout-builder';
+import { workingTargetSchema } from '$lib/types/workout.validation';
 import { fail, type RequestEvent } from '@sveltejs/kit';
 import type { z } from 'zod';
 import { logOperationalFailure } from './operational-log';
@@ -80,3 +81,23 @@ export function builderAction<S extends z.ZodObject, T extends CommandType>({
 		return { intent, success: true, message: messages.done, errors: {}, values: {} };
 	};
 }
+
+/** Accepts a Target Suggestion, while planning or while training. `done` is what the Athlete reads. */
+export const setWorkingTargetAction = (done: string) =>
+	builderAction({
+		intent: 'setWorkingTarget',
+		operation: 'workout.set_working_target',
+		schema: workingTargetSchema,
+		command: ({ workoutExerciseId, ...target }) => ({
+			type: 'set_working_target',
+			prescriptionExerciseId: workoutExerciseId,
+			...target
+		}),
+		messages: {
+			invalid: 'Check the target.',
+			notFound: 'That exercise is no longer in this workout.',
+			invalidTransition: 'These sets can no longer be edited.',
+			operational: 'Could not use that target. Please try again.',
+			done
+		}
+	});

@@ -120,6 +120,13 @@
       "when": 1798581833542,
       "tag": "0016_drop-combined-workout-schema",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798740020514,
+      "tag": "0017_common-catalog-exercises",
+      "breakpoints": true
     }
   ]
 }

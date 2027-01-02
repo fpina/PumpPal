@@ -1,4 +1,9 @@
-import type { PersonalBestKind, SetComparison, SetPerformance } from '../domain/set-performance';
+import type {
+	PersonalBestKind,
+	SetComparison,
+	SetPerformance,
+	WeightUnit
+} from '../domain/set-performance';
 import type { TargetSuggestion } from '../domain/target-suggestion';
 import type { PerformedSet } from '../domain/training-progress';
 import type {
@@ -17,10 +22,25 @@ export interface PrescriptionSummary {
 	lifecycle: SessionLifecycle;
 }
 
+/** A workout the Athlete has done and can do again. */
+export interface RepeatableWorkout {
+	id: number;
+	name: string | null;
+	date: string;
+	/** The names of its exercises, in order. */
+	exercises: string[];
+}
+
 export interface CatalogEntry {
 	id: number;
 	name: string;
 	muscleGroup: string | null;
+}
+
+/** What a new Set Target starts from. */
+export interface SetDefaults {
+	weightUnit: WeightUnit;
+	restSeconds: number | null;
 }
 
 export interface SetView extends SetPerformance {

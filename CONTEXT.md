@@ -99,3 +99,17 @@ _Avoid_: Global exercise, system exercise
 **Custom Exercise**:
 An exercise owned by one Athlete and visible only to that Athlete. Its normalized name is unique among that Athlete's Custom Exercises.
 _Avoid_: Personal exercise, user exercise
+
+## Interface wording
+
+The terms above are for code, tests, and issues. What an Athlete reads uses everyday words instead:
+
+| Term                                   | In the interface                                    |
+| -------------------------------------- | --------------------------------------------------- |
+| Workout Prescription, Training Session | workout                                             |
+| Prescription Exercise, Custom Exercise | exercise                                            |
+| Set Target                             | set, or target when it stands next to what was done |
+| Set Result                             | what you did, as in "Did 8 × 60 kg"                 |
+| Set Progress                           | to do, now, done, skipped                           |
+| Training Segment                       | part, shown only when there is more than one        |
+| Reopen                                 | continue                                            |

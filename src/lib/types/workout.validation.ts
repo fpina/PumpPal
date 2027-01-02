@@ -19,12 +19,13 @@ const workoutDetails = z.object({
 	notes: z.string().trim().max(2000, 'Notes must be 2,000 characters or fewer.').optional()
 });
 
-export const createWorkoutSchema = workoutDetails.extend({
+/** A workout starts with nothing but its day. */
+export const createWorkoutSchema = workoutDetails.pick({ date: true }).extend({
 	creationToken: z.string().uuid('Reload the page, then try again.')
 });
 
 export const updateWorkoutSchema = workoutDetails.extend({
-	workoutId: z.coerce.number().int().positive('Workout Prescription is required.')
+	workoutId: z.coerce.number().int().positive('Workout is required.')
 });
 
 const optional = (number: z.ZodCoercedNumber) =>
@@ -72,31 +73,38 @@ export const createExerciseSchema = z.object({
 });
 
 const setTarget = z.object({
-	workoutExerciseId: z.coerce.number().int().positive('Prescription Exercise is required.'),
-	setNumber: z.coerce.number().int().positive('Set number must be positive.'),
+	workoutExerciseId: z.coerce.number().int().positive('Exercise is required.'),
 	reps,
 	weight: load,
 	weightUnit: z.enum(['kg', 'lb']),
 	restTimeSeconds: rest
 });
 
+const setCount = z.coerce
+	.number()
+	.int('Sets must be a whole number.')
+	.min(1, 'Add at least one set.')
+	.max(20, 'Add up to 20 sets at a time.');
+
 export const addSetSchema = setTarget.extend({
-	knownSetCount: z.coerce.number().int().min(0)
+	knownSetCount: z.coerce.number().int().min(0),
+	setCount
 });
 
 export const workingTargetSchema = setTarget
 	.pick({ workoutExerciseId: true, weight: true, weightUnit: true })
 	.extend({
 		reps: reps.min(1, 'Aim for at least one rep.'),
-		setCount: z.coerce.number().int().min(1).max(20)
+		setCount
 	});
 
 export const updateSetSchema = setTarget.extend({
-	setId: z.coerce.number().int().positive('Set is required.')
+	setId: z.coerce.number().int().positive('Set is required.'),
+	setNumber: z.coerce.number().int().positive('Set number must be positive.')
 });
 
 export const workoutExerciseMutationSchema = z.object({
-	workoutExerciseId: z.coerce.number().int().positive('Prescription Exercise is required.')
+	workoutExerciseId: z.coerce.number().int().positive('Exercise is required.')
 });
 
 export const moveExerciseSchema = workoutExerciseMutationSchema.extend({
@@ -108,7 +116,7 @@ export const setMutationSchema = z.object({
 });
 
 export const workoutMutationSchema = z.object({
-	workoutId: z.coerce.number().int().positive('Workout Prescription is required.')
+	workoutId: z.coerce.number().int().positive('Workout is required.')
 });
 
 export const repeatWorkoutSchema = workoutMutationSchema.extend({

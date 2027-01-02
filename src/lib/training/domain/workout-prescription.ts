@@ -67,30 +67,35 @@ function clamp(value: number, maximum: number) {
 }
 
 /** Inserts at a 1-based position. Positions past either end mean first or last. */
-function insertAt<T>(items: readonly T[], item: T, position: number | null | undefined) {
+function insertAt<T>(
+	items: readonly T[],
+	inserted: readonly T[],
+	position: number | null | undefined
+) {
 	const index = clamp(position ?? items.length + 1, items.length + 1) - 1;
-	return { items: [...items.slice(0, index), item, ...items.slice(index)], index };
+	return { items: [...items.slice(0, index), ...inserted, ...items.slice(index)], index };
 }
 
 /**
- * Where an earlier attempt already inserted an item, for a list that no longer has the length the
- * Athlete saw. Null when anything else changed: only one more item, equal to the requested one and
- * in its place, means that the response was lost and this is a retry.
+ * Where an earlier attempt already inserted `count` items, for a list that no longer has the length
+ * the Athlete saw. Null when anything else changed: only exactly that many more items, equal to the
+ * requested ones and in their place, mean that the response was lost and this is a retry.
  */
 function findInserted<T>(
 	items: readonly T[],
 	position: number | null | undefined,
 	knownCount: number,
-	isRequested: (item: T) => boolean
+	isRequested: (item: T) => boolean,
+	count = 1
 ) {
-	if (items.length !== knownCount + 1) return null;
-	const index = clamp(position ?? items.length, items.length) - 1;
-	return isRequested(items[index]) ? index : null;
+	if (items.length !== knownCount + count) return null;
+	const index = clamp(position ?? knownCount + 1, knownCount + 1) - 1;
+	return items.slice(index, index + count).every(isRequested) ? index : null;
 }
 
 function moveTo<T>(items: readonly T[], from: number, position: number) {
 	const others = items.filter((_, index) => index !== from);
-	return insertAt(others, items[from], clamp(position, items.length)).items;
+	return insertAt(others, [items[from]], clamp(position, items.length)).items;
 }
 
 function replaceExercise(
@@ -138,7 +143,7 @@ export function addExercise(
 	}
 	const { items, index } = insertAt<PrescriptionExercise>(
 		exercises,
-		{ ...entry, id: null, targets: [] },
+		[{ ...entry, id: null, targets: [] }],
 		position
 	);
 	return { ok: true, prescription: { ...prescription, exercises: items }, exerciseIndex: index };
@@ -189,28 +194,37 @@ export const isSameTarget = (one: SetTargetValues, other: SetTargetValues) =>
 	one.weightUnit === other.weightUnit &&
 	one.restSeconds === other.restSeconds;
 
-/** `knownSetCount` is how many Set Targets the Athlete saw. It lets a retry change nothing. */
-export function addSetTarget(
+/**
+ * Adds `setCount` equal Set Targets, and answers with the first. `knownSetCount` is how many the
+ * Athlete saw. It lets a retry change nothing.
+ */
+export function addSetTargets(
 	prescription: WorkoutPrescription,
 	facts: TrainingFacts,
 	prescriptionExerciseId: number,
 	target: SetTargetValues,
 	setNumber?: number | null,
-	knownSetCount?: number
+	knownSetCount?: number,
+	setCount = 1
 ): PrescriptionDecision<{ exerciseIndex: number; targetIndex: number }> {
 	if (!canEditPrescription(facts)) return rejected('invalid_transition');
 	const exerciseIndex = prescription.exercises.findIndex(({ id }) => id === prescriptionExerciseId);
 	if (exerciseIndex < 0) return rejected('not_found');
 	const { targets } = prescription.exercises[exerciseIndex];
 	if (knownSetCount !== undefined && targets.length !== knownSetCount) {
-		const targetIndex = findInserted(targets, setNumber, knownSetCount, (existing) =>
-			isSameTarget(existing, target)
+		const targetIndex = findInserted(
+			targets,
+			setNumber,
+			knownSetCount,
+			(existing) => isSameTarget(existing, target),
+			setCount
 		);
 		return targetIndex === null
 			? { ok: false, code: 'conflict', reason: 'set_targets' }
 			: { ok: true, prescription, exerciseIndex, targetIndex };
 	}
-	const { items, index } = insertAt<SetTarget>(targets, { ...target, id: null }, setNumber);
+	const added = Array.from({ length: setCount }, () => ({ ...target, id: null }));
+	const { items, index } = insertAt<SetTarget>(targets, added, setNumber);
 	return {
 		ok: true,
 		prescription: replaceExercise(prescription, exerciseIndex, items),

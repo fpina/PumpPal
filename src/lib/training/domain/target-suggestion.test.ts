@@ -222,12 +222,12 @@ describe('regression', () => {
 
 describe('no suggestion', () => {
 	it.each<[string, AttemptedSession[], RegExp]>([
-		['without history', [], /Needs 2 finished sessions .* within 6 weeks\. So far: 0\./],
+		['without history', [], /Finish 2 workouts .* within 6 weeks .* So far: 0\./],
 		['after one session', history(hit), /So far: 1\./],
 		[
 			'from two sessions without any result',
 			history([set([8, 100], null)], [set([8, 100], null)]),
-			/with results .* So far: 0\./
+			/with recorded sets .* So far: 0\./
 		],
 		['from one of two sessions', history([set([8, 100], null)], missed), /So far: 1\./],
 		[

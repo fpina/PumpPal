@@ -1,6 +1,6 @@
 import { logOperationalFailure } from '$lib/server/operational-log';
 import { targetSuggestions, trainingQueries } from '$lib/server/training';
-import { builderAction } from '$lib/server/workout-builder-action';
+import { builderAction, setWorkingTargetAction } from '$lib/server/workout-builder-action';
 import { positiveRouteId, requireAthleteId } from '$lib/server/workout-route';
 import type { TargetSuggestions } from '$lib/training/application/read-models';
 import {
@@ -12,7 +12,6 @@ import {
 	setMutationSchema,
 	updateSetSchema,
 	updateWorkoutSchema,
-	workingTargetSchema,
 	workoutExerciseMutationSchema,
 	workoutMutationSchema
 } from '$lib/types/workout.validation';
@@ -30,10 +29,12 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 	let workout;
 	let availableExercises;
+	let setDefaults;
 	try {
-		[workout, availableExercises] = await Promise.all([
+		[workout, availableExercises, setDefaults] = await Promise.all([
 			trainingQueries.get(athleteId, workoutId),
-			trainingQueries.listAvailableExercises(athleteId)
+			trainingQueries.listAvailableExercises(athleteId),
+			trainingQueries.newestSetTarget(athleteId)
 		]);
 	} catch (cause) {
 		logOperationalFailure('workout.load', cause);
@@ -52,11 +53,11 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 			})
 		: {};
 
-	return { workout, availableExercises, suggestions, repeatToken: randomUUID() };
+	return { workout, availableExercises, setDefaults, suggestions, repeatToken: randomUUID() };
 };
 
-const FINISHED = 'Finished Workout Prescriptions cannot be edited.';
-const EXERCISE_NOT_FOUND = 'Prescription Exercise not found.';
+const FINISHED = 'You have finished this workout, so its plan can no longer change.';
+const EXERCISE_NOT_FOUND = 'That exercise is no longer in this workout.';
 
 export const actions = {
 	repeatWorkout: builderAction({
@@ -72,8 +73,9 @@ export const actions = {
 		messages: {
 			invalid: 'Could not repeat this workout.',
 			notFound: 'Workout not found.',
-			invalidTransition: 'This Workout Prescription cannot be repeated.',
-			conflict: 'That repeat request has already been used.',
+			invalidTransition: 'This workout cannot be repeated.',
+			conflict:
+				'This workout was already repeated for another day. Reload the page to repeat it again.',
 			operational: 'Could not repeat this workout. Please try again.',
 			done: ({ prescriptionId }) => redirect(303, `/workouts/${prescriptionId}`)
 		}
@@ -105,7 +107,7 @@ export const actions = {
 		messages: {
 			invalid: 'Invalid workout.',
 			notFound: 'Workout not found.',
-			invalidTransition: 'This Workout Prescription can no longer be deleted.',
+			invalidTransition: 'This workout has recorded sets, so it can no longer be deleted.',
 			operational: 'Could not delete this workout. Please try again.',
 			done: () => redirect(303, '/')
 		}
@@ -143,8 +145,8 @@ export const actions = {
 			invalid: 'Check the new exercise details.',
 			notFound: 'Workout not found.',
 			invalidTransition: FINISHED,
-			conflict: 'A Custom Exercise with that name already exists.',
-			operational: 'Could not create that Custom Exercise. Please try again.',
+			conflict: 'You already have an exercise with that name.',
+			operational: 'Could not create that exercise. Please try again.',
 			done: 'Exercise created and added.'
 		}
 	}),
@@ -176,31 +178,15 @@ export const actions = {
 			prescriptionExerciseId: workoutExerciseId
 		}),
 		messages: {
-			invalid: 'Invalid Prescription Exercise.',
+			invalid: 'Invalid exercise.',
 			notFound: EXERCISE_NOT_FOUND,
-			invalidTransition: 'This Prescription Exercise can no longer be removed.',
+			invalidTransition: 'This exercise has recorded sets, so it can no longer be removed.',
 			operational: 'Could not remove that exercise. Please try again.',
 			done: 'Exercise removed.'
 		}
 	}),
 
-	setWorkingTarget: builderAction({
-		intent: 'setWorkingTarget',
-		operation: 'workout.set_working_target',
-		schema: workingTargetSchema,
-		command: ({ workoutExerciseId, ...target }) => ({
-			type: 'set_working_target',
-			prescriptionExerciseId: workoutExerciseId,
-			...target
-		}),
-		messages: {
-			invalid: 'Check the target.',
-			notFound: EXERCISE_NOT_FOUND,
-			invalidTransition: 'These Set Targets can no longer be edited.',
-			operational: 'Could not use that target. Please try again.',
-			done: 'Set Targets updated.'
-		}
-	}),
+	setWorkingTarget: setWorkingTargetAction('Sets updated.'),
 
 	addSet: builderAction({
 		intent: 'addSet',
@@ -216,9 +202,9 @@ export const actions = {
 			invalid: 'Check the set details.',
 			notFound: EXERCISE_NOT_FOUND,
 			invalidTransition: FINISHED,
-			conflict: 'The sets have changed. Add this one if it is still missing.',
-			operational: 'Could not save that set. Please try again.',
-			done: 'Set added.'
+			conflict: 'The sets have changed. Add these if they are still missing.',
+			operational: 'Could not add that. Please try again.',
+			done: 'Sets updated.'
 		}
 	}),
 
@@ -236,7 +222,7 @@ export const actions = {
 		messages: {
 			invalid: 'Check the set details.',
 			notFound: 'Set not found.',
-			invalidTransition: 'This Set Target can no longer be edited.',
+			invalidTransition: 'This set is already recorded, so it can no longer be edited.',
 			operational: 'Could not update that set. Please try again.',
 			done: 'Set updated.'
 		}
@@ -250,7 +236,7 @@ export const actions = {
 		messages: {
 			invalid: 'Invalid set.',
 			notFound: 'Set not found.',
-			invalidTransition: 'This Set Target can no longer be deleted.',
+			invalidTransition: 'This set is already recorded, so it can no longer be deleted.',
 			operational: 'Could not delete that set. Please try again.',
 			done: 'Set deleted.'
 		}

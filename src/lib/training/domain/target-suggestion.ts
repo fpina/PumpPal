@@ -222,7 +222,7 @@ export function suggestTarget(
 	if (recent.length < needed) {
 		return {
 			kind: 'none',
-			reason: `Needs ${needed} finished sessions with results for this exercise within ${Math.round(policy.recentDays / 7)} weeks. So far: ${recent.length}.`
+			reason: `Finish ${needed} workouts with recorded sets of this exercise within ${Math.round(policy.recentDays / 7)} weeks to get one. So far: ${recent.length}.`
 		};
 	}
 
@@ -238,7 +238,7 @@ export function suggestTarget(
 	if (evidence.some(({ load }) => (load.weight === null) !== (latest.load.weight === null))) {
 		return {
 			kind: 'none',
-			reason: 'Recent sessions mix bodyweight and added load, so they cannot be compared.'
+			reason: 'Recent workouts mix bodyweight and added load, so they cannot be compared.'
 		};
 	}
 

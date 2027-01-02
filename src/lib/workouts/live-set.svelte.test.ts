@@ -1,9 +1,16 @@
 import type { SetPreviousPerformance, SetView } from '$lib/training/application/read-models';
+import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import LiveSet from './LiveSet.svelte';
 
-const none = { canActivate: false, canComplete: false, canSkip: false, canEdit: false };
+const none = {
+	canActivate: false,
+	canComplete: false,
+	canSkip: false,
+	canUndo: false,
+	canEdit: false
+};
 
 function setView(change: Partial<SetView> = {}): SetView {
 	return {
@@ -13,9 +20,15 @@ function setView(change: Partial<SetView> = {}): SetView {
 		weight: 60,
 		weightUnit: 'kg',
 		restSeconds: 90,
-		state: 'active',
+		state: 'planned',
 		result: null,
-		capabilities: { ...none, canComplete: true, canSkip: true },
+		capabilities: {
+			canActivate: true,
+			canComplete: true,
+			canSkip: true,
+			canUndo: false,
+			canEdit: false
+		},
 		...change
 	};
 }
@@ -24,9 +37,55 @@ function lastTime(reps: number, weight: number | null, weightUnit: 'kg' | 'lb' =
 	return { previous: { reps, weight, weightUnit }, comparison: null, personalBest: null };
 }
 
-describe('an active set', () => {
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+
+describe('the next set', () => {
+	it('is done with one tap and says what is recorded', () => {
+		render(LiveSet, { props: { target: setView(), history: undefined, isNext: true } });
+		expect(button('Done · 8 × 60 kg')).toBeEnabled();
+		expect(screen.getByRole('article')).toHaveTextContent('Set 1, next');
+		expect(screen.queryByRole('button', { name: /Do now/ })).not.toBeInTheDocument();
+	});
+
+	it('is nudged without typing, in steps that suit the unit', async () => {
+		render(LiveSet, { props: { target: setView(), history: undefined, isNext: true } });
+		await fireEvent.click(button('1 rep less'));
+		await fireEvent.click(button('2.5 kg more'));
+		expect(button('Done · 7 × 62.5 kg')).toBeEnabled();
+
+		await fireEvent.change(screen.getByLabelText('Unit'), { target: { value: 'lb' } });
+		await fireEvent.click(button('5 lb more'));
+		expect(button('Done · 7 × 67.5 lb')).toBeEnabled();
+	});
+
+	it('never goes below zero, and adds load to a bodyweight set', async () => {
+		const target = setView({ reps: 1, weight: null });
+		render(LiveSet, { props: { target, history: undefined, isNext: true } });
+		await fireEvent.click(button('1 rep less'));
+		expect(button('1 rep less')).toBeDisabled();
+		expect(button('2.5 kg less')).toBeDisabled();
+		await fireEvent.click(button('2.5 kg more'));
+		expect(screen.getByLabelText('Load')).toHaveValue(2.5);
+	});
+
+	it('takes no tap while the page is settling', () => {
+		const props = { target: setView(), history: undefined, isNext: true, settling: true };
+		render(LiveSet, { props });
+		expect(button(/^Done/)).toBeDisabled();
+		expect(button('Skip set')).toBeDisabled();
+	});
+
+	it('follows a target that changed elsewhere until the Athlete edits it', async () => {
+		const props = { history: undefined, isNext: true };
+		const { rerender } = render(LiveSet, { props: { ...props, target: setView() } });
+		await rerender({ ...props, target: setView({ weight: 70 }) });
+		expect(button('Done · 8 × 70 kg')).toBeEnabled();
+	});
+
 	it('starts from the Set Target and takes last time on request', async () => {
-		render(LiveSet, { props: { target: setView(), history: lastTime(9, 135, 'lb') } });
+		render(LiveSet, {
+			props: { target: setView(), history: lastTime(9, 135, 'lb'), isNext: true }
+		});
 		expect(screen.getByLabelText('Reps')).toHaveValue(8);
 
 		const useLastTime = screen.getByRole('button', { name: 'Use last time: 9 × 135 lb' });
@@ -42,31 +101,89 @@ describe('an active set', () => {
 		['there is no result', { previous: null, comparison: null, personalBest: null }],
 		['history is unavailable', undefined]
 	])('does not offer last time when %s', (_, history) => {
-		render(LiveSet, { props: { target: setView(), history } });
+		render(LiveSet, { props: { target: setView(), history, isNext: true } });
 		expect(screen.queryByRole('button', { name: /Use last time/ })).not.toBeInTheDocument();
 	});
 
 	it('keeps what the Athlete typed when the page refreshes its data', async () => {
-		const { rerender } = render(LiveSet, { props: { target: setView(), history: undefined } });
+		const props = { history: undefined, isNext: true };
+		const { rerender } = render(LiveSet, { props: { ...props, target: setView() } });
 		await fireEvent.input(screen.getByLabelText('Reps'), { target: { value: '11' } });
-		await rerender({ target: setView(), history: undefined });
+		await rerender({ ...props, target: setView() });
 		expect(screen.getByLabelText('Reps')).toHaveValue(11);
 	});
 });
 
-it.each([
-	['planned', 'Activate Set Target'],
-	['skipped', 'Restore & start']
-] as const)('says that a set is %s and how to start it', (state, action) => {
-	render(LiveSet, {
-		props: {
-			target: setView({ state, capabilities: { ...none, canActivate: true } }),
-			history: undefined
-		}
+describe('a suggested target', () => {
+	const suggestion: TargetSuggestion = {
+		kind: 'increase',
+		target: { reps: 8, weight: 62.5, weightUnit: 'kg' },
+		setCount: 2,
+		reason: 'All target reps completed twice at 60 kg.'
+	};
+	const editable = { ...setView().capabilities, canEdit: true };
+	const warmUp = setView({ id: 6, weight: 40, capabilities: editable });
+	const first = setView({ id: 7, setNumber: 2, capabilities: editable });
+	const second = setView({ id: 8, setNumber: 3, capabilities: editable });
+
+	function show(target: SetView, sets: SetView[], advised: TargetSuggestion = suggestion) {
+		const exercise = { id: 3, name: 'Bench press', muscleGroup: null };
+		const entry = { id: 5, position: 1, notes: null, exercise, sets };
+		const advice = {
+			entry: { ...entry, capabilities: { canRemove: true } },
+			suggestion: advised
+		};
+		render(LiveSet, { props: { target, history: undefined, isNext: true, advice } });
+		return screen.queryByRole('button', { name: /^Use suggested/ });
+	}
+
+	it('is offered with its reason, for all working sets at once', () => {
+		const accept = show(first, [warmUp, first, second])!;
+		expect(accept).toHaveTextContent('Use suggested 8 × 62.5 kg for 2 sets');
+		expect(screen.getByText(suggestion.reason)).toBeVisible();
+		// Nothing changes until it is accepted.
+		expect(button('Done · 8 × 60 kg')).toBeEnabled();
+		expect(Object.fromEntries(new FormData(accept.closest('form')!))).toEqual({
+			workoutExerciseId: '5',
+			setCount: '2',
+			reps: '8',
+			weight: '62.5',
+			weightUnit: 'kg'
+		});
 	});
-	expect(screen.getByRole('article')).toHaveTextContent(`1, ${state}`);
-	expect(screen.getByRole('button', { name: action })).toBeEnabled();
+
+	const planned = { ...first, weight: 62.5 };
+	const done = setView({ id: 7, state: 'completed', capabilities: none });
+	it.each<[string, SetView, SetView[], TargetSuggestion?]>([
+		['during a warm-up', warmUp, [warmUp, first, second]],
+		['when it is the target already', planned, [warmUp, planned]],
+		['once a working set is done', second, [done, second]],
+		['when there is none', first, [first], { kind: 'none', reason: 'Too early.' }]
+	])('is not offered %s', (_, target, sets, advised) => {
+		expect(show(target, sets, advised)).toBeNull();
+		expect(screen.queryByText('Too early.')).toBeNull();
+	});
+});
+
+it.each([
+	['planned', 'to do', 'Do now'],
+	['skipped', 'skipped', 'Skipped Restore']
+] as const)('takes one line for a %s set, which one tap opens', (state, label, action) => {
+	render(LiveSet, { props: { target: setView({ state }), history: lastTime(8, 55) } });
+	expect(button(`Set 1, ${label} 8 × 60 kg ${action}`)).toBeEnabled();
+	expect(screen.getAllByRole('button')).toHaveLength(1);
 	expect(screen.queryByLabelText('Reps')).not.toBeInTheDocument();
+	expect(screen.queryByText('Last time')).not.toBeInTheDocument();
+});
+
+it('offers to undo the set that was recorded last', () => {
+	const target = setView({
+		state: 'completed',
+		capabilities: { ...none, canUndo: true },
+		result: { reps: 9, weight: 60, weightUnit: 'kg', completedAt: new Date(0) }
+	});
+	render(LiveSet, { props: { target, history: undefined } });
+	expect(button('Undo set 1, 9 × 60 kg')).toBeEnabled();
 });
 
 it('shows a finished set as its result, with the target only when they differ', async () => {

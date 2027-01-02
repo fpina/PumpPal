@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { setPerformance } from './set-performance';
 import {
 	addExercise,
-	addSetTarget,
+	addSetTargets,
 	canDeletePrescription,
 	deleteSetTarget,
 	moveExercise,
@@ -69,7 +69,7 @@ describe('ordering', () => {
 	});
 
 	it('renumbers Set Targets around an added, moved, or deleted one', () => {
-		expect(targetIds(accept(addSetTarget(prescription, untouched, 10, target(null), 2)))).toEqual([
+		expect(targetIds(accept(addSetTargets(prescription, untouched, 10, target(null), 2)))).toEqual([
 			100,
 			null,
 			101,
@@ -88,7 +88,7 @@ describe('adding a Set Target again after a lost response', () => {
 		reps: number,
 		setNumber: number,
 		knownSetCount: number
-	) => addSetTarget(value, untouched, 10, target(null, reps), setNumber, knownSetCount);
+	) => addSetTargets(value, untouched, 10, target(null, reps), setNumber, knownSetCount);
 	const conflict = { ok: false, code: 'conflict', reason: 'set_targets' };
 
 	it.each([1, 2, 4])('changes nothing when it is already there as set %i', (setNumber) => {
@@ -108,6 +108,38 @@ describe('adding a Set Target again after a lost response', () => {
 		expect(add(added, 6, 4, 3)).toEqual(conflict);
 		expect(add(added, 5, 4, 2)).toEqual(conflict);
 		expect(add(prescription, 5, 5, 4)).toEqual(conflict);
+	});
+});
+
+describe('adding equal Set Targets at once', () => {
+	const add = (value: WorkoutPrescription, knownSetCount: number, setCount: number, reps = 5) =>
+		addSetTargets(value, untouched, 10, target(null, reps), null, knownSetCount, setCount);
+	const conflict = { ok: false, code: 'conflict', reason: 'set_targets' };
+
+	it('puts them after the others, and only once however often it is asked', () => {
+		const added = accept(add(prescription, 3, 3));
+		expect(added.exercises[0].targets.map(({ id, reps }) => [id, reps])).toEqual([
+			[100, 8],
+			[101, 8],
+			[102, 8],
+			[null, 5],
+			[null, 5],
+			[null, 5]
+		]);
+		expect(add(added, 3, 3)).toEqual({
+			ok: true,
+			prescription: added,
+			exerciseIndex: 0,
+			targetIndex: 3
+		});
+	});
+
+	it('refuses to guess when other sets were added meanwhile', () => {
+		const added = accept(add(prescription, 3, 3));
+		expect(add(added, 3, 2)).toEqual(conflict);
+		expect(add(added, 3, 3, 6)).toEqual(conflict);
+		const mixed = accept(add(accept(add(prescription, 3, 1, 6)), 4, 1, 5));
+		expect(add(mixed, 3, 2, 5)).toEqual(conflict);
 	});
 });
 
@@ -155,7 +187,7 @@ describe('history', () => {
 		['added exercise', addExercise(prescription, historical, { exerciseId: 3, notes: null })],
 		['moved exercise', moveExercise(prescription, historical, 10, 2)],
 		['removed exercise', removeExercise(prescription, historical, 12)],
-		['added target', addSetTarget(prescription, historical, 10, target(null))],
+		['added target', addSetTargets(prescription, historical, 10, target(null))],
 		['updated target', updateSetTarget(prescription, historical, 10, 100, target(null), 1)],
 		['deleted target', deleteSetTarget(prescription, historical, 100)]
 	])('rejects a change once the session was ever finished: %s', (_, decision) => {
@@ -166,7 +198,7 @@ describe('history', () => {
 it('does not find parts of another prescription', () => {
 	expect(moveExercise(prescription, untouched, 99, 1)).toEqual(notFound);
 	expect(removeExercise(prescription, untouched, 99)).toEqual(notFound);
-	expect(addSetTarget(prescription, untouched, 99, target(null))).toEqual(notFound);
+	expect(addSetTargets(prescription, untouched, 99, target(null))).toEqual(notFound);
 	expect(deleteSetTarget(prescription, untouched, 99)).toEqual(notFound);
 	// The Set Target exists, but under another Prescription Exercise.
 	expect(updateSetTarget(prescription, untouched, 11, 100, target(null), 1)).toEqual(notFound);

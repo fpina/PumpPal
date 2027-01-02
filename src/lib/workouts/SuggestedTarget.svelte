@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { ExerciseView } from '$lib/training/application/read-models';
-	import { formatSetPerformance } from '$lib/training/domain/set-performance';
-	import { workingSets, type TargetSuggestion } from '$lib/training/domain/target-suggestion';
+	import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
 	import ActionForm from './ActionForm.svelte';
+	import { suggestedChange } from './suggested-change';
 
 	interface Props {
 		entry: ExerciseView;
@@ -16,16 +16,12 @@
 
 	const kinds = { increase: 'Move up', hold: 'Hold', back_off: 'Back off' };
 
-	const working = $derived(workingSets(entry.sets, (target) => target));
-	const suggested = $derived(
-		suggestion.kind === 'none' ? null : formatSetPerformance(suggestion.target)
-	);
-	/** Nothing to accept when the working sets already aim for it. */
-	const alreadyPlanned = $derived(
-		working.length > 0 && working.every((target) => formatSetPerformance(target) === suggested)
+	const change = $derived(
+		suggestion.kind === 'none' ? null : suggestedChange(entry.sets, suggestion.target)
 	);
 	const scope = $derived.by(() => {
-		if (suggestion.kind === 'none') return '';
+		if (suggestion.kind === 'none' || !change) return '';
+		const { working } = change;
 		const count = working.length || suggestion.setCount;
 		const sets = `${count} ${count === 1 ? 'set' : 'sets'}`;
 		if (working.length === 0) return `Add ${sets}`;
@@ -46,10 +42,10 @@
 			<p id={`${id}-title`} class="title">
 				Suggested target <span class={suggestion.kind}>{kinds[suggestion.kind]}</span>
 			</p>
-			<p class="target">{suggested}</p>
+			<p class="target">{change?.targetText}</p>
 			<p class="reason">{suggestion.reason}</p>
 		</div>
-		{#if alreadyPlanned}
+		{#if change?.alreadyPlanned}
 			<p class="planned">✓ Already your target</p>
 		{:else}
 			<ActionForm

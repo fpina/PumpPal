@@ -5,6 +5,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { normalizeName } from '$lib/training/domain/exercise-catalog';
 import {
 	createEmptyTestDatabase,
 	deriveTestDatabaseUrl,
@@ -44,7 +45,7 @@ beforeEach(async () => {
 	await client`insert into "user" (id, name, email, email_verified, created_at, updated_at) values
 		('ana', 'Ana', 'ana@example.com', true, now(), now()),
 		('ben', 'Ben', 'ben@example.com', true, now(), now())`;
-	await client`insert into exercise (id, name, normalized_name) values (1, 'Squat', 'squat')`;
+	await client`insert into exercise (name, normalized_name) values ('Squat', 'squat')`;
 });
 
 afterEach(async () => {
@@ -172,6 +173,29 @@ describe('splitting the combined workout schema', () => {
 		const tables =
 			await client`select table_name from information_schema.tables where table_name in ('workout', 'workout_exercise', 'set')`;
 		expect(tables).toHaveLength(0);
+	});
+
+	it('adds the common exercises beside the ones that are there', async () => {
+		await client`insert into exercise (name, normalized_name, owner_id) values
+			('Bench Press', 'bench press', null), ('deadlift', 'deadlift', 'ana')`;
+		await migrateToLatest();
+
+		expect(
+			await client`select name, muscle_group, owner_id from exercise
+				where normalized_name in ('squat', 'bench press', 'deadlift') order by id`
+		).toEqual([
+			{ name: 'Squat', muscle_group: null, owner_id: null },
+			{ name: 'Bench Press', muscle_group: null, owner_id: null },
+			{ name: 'deadlift', muscle_group: null, owner_id: 'ana' },
+			{ name: 'Deadlift', muscle_group: 'Back', owner_id: null }
+		]);
+		const common =
+			await client`select name, normalized_name, muscle_group from exercise where id > 3`;
+		expect(common.length).toBeGreaterThan(40);
+		for (const entry of common) {
+			expect(entry.normalized_name).toBe(normalizeName(entry.name));
+			expect(entry.muscle_group).toBeTruthy();
+		}
 	});
 
 	it('changes nothing when the data contradicts itself', async () => {

@@ -91,6 +91,9 @@ async function saveProgress(
 			)
 		);
 	}
+	const recorded = new Set(
+		previous.sets.filter(({ result }) => result).map(({ setTargetId }) => setTargetId)
+	);
 	for (const { setTargetId, state, result } of changed) {
 		if (state === 'planned') continue;
 		const [{ id }] = await tx
@@ -101,6 +104,9 @@ async function saveProgress(
 				set: { state }
 			})
 			.returning({ id: setProgress.id });
+		if (recorded.has(setTargetId)) {
+			await tx.delete(setResult).where(eq(setResult.setProgressId, id));
+		}
 		if (result) await tx.insert(setResult).values({ setProgressId: id, ...result });
 	}
 }

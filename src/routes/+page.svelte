@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatWorkoutDate } from '$lib/workout-date';
+	import { formatWorkoutDate, workoutTitle } from '$lib/workout-date';
+	import NewWorkout from '$lib/workouts/NewWorkout.svelte';
+	import TrainAgain from '$lib/workouts/TrainAgain.svelte';
 
 	let { data } = $props();
 
@@ -12,61 +14,54 @@
 <div class="space-y-10">
 	{#if data.active.length > 0}
 		<section aria-label="Training in progress" class="grid gap-3">
+			<h1 class="sr-only">Your training</h1>
 			{#each data.active as workout (workout.id)}
 				<a
 					href={resolve('/workouts/[workoutId]/live', { workoutId: String(workout.id) })}
 					class="flex items-center justify-between gap-4 rounded-2xl border border-[#c8ff3d]/45 bg-[#c8ff3d]/8 px-5 py-4 text-white no-underline hover:bg-[#c8ff3d]/14"
 				>
 					<span>
-						<strong class="block text-lg font-black">{workout.name || 'Untitled workout'}</strong>
+						<strong class="block text-lg font-black">{workoutTitle(workout)}</strong>
 						<span class="text-sm text-[#b1c0b8]">Training in progress. The clock is running.</span>
 					</span>
 					<span class="flex-none font-black text-[#c8ff3d]">Resume →</span>
 				</a>
 			{/each}
 		</section>
+	{:else if data.repeatable.length > 0}
+		<TrainAgain workouts={data.repeatable} />
+	{:else}
+		<section class="sport-stripe surface relative px-6 py-8 sm:px-10 sm:py-11">
+			<div class="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
+				<div class="max-w-2xl">
+					<p class="eyebrow">Performance log</p>
+					<h1 class="display-title mt-5">
+						Built by<br /><span class="text-[#c8ff3d]">the work.</span>
+					</h1>
+					<p class="mt-5 max-w-lg text-base leading-7 text-[#9bada4]">
+						Every rep counts. Track your workouts, build momentum, and make your progress impossible
+						to ignore.
+					</p>
+				</div>
+				<div class="flex flex-wrap items-end gap-7">
+					<NewWorkout token={data.newWorkoutToken}>Start training</NewWorkout>
+				</div>
+			</div>
+		</section>
 	{/if}
-
-	<section class="sport-stripe surface relative px-6 py-8 sm:px-10 sm:py-11">
-		<div class="relative z-10 flex flex-col justify-between gap-8 lg:flex-row lg:items-end">
-			<div class="max-w-2xl">
-				<p class="eyebrow">Performance log</p>
-				<h1 class="display-title mt-5">
-					Built by<br /><span class="text-[#c8ff3d]">the work.</span>
-				</h1>
-				<p class="mt-5 max-w-lg text-base leading-7 text-[#9bada4]">
-					Every rep counts. Track your sessions, build momentum, and make your progress impossible
-					to ignore.
-				</p>
-			</div>
-			<div class="flex flex-wrap items-end gap-7">
-				<div class="metric"><strong>{data.total}</strong><span>Workouts</span></div>
-				<a href={resolve('/workouts/new')} class="button-primary">
-					<svg
-						viewBox="0 0 24 24"
-						class="size-4"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2.5"
-						aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg
-					>
-					Log workout
-				</a>
-			</div>
-		</div>
-	</section>
 
 	<section>
 		<div class="mb-5 flex items-end justify-between gap-4">
 			<div>
 				<p class="eyebrow">Your history</p>
 				<h2 class="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">
-					Recent sessions
+					Recent workouts
 				</h2>
 			</div>
-			<p class="hidden text-xs font-bold uppercase tracking-[0.16em] text-[#60736a] sm:block">
-				Consistency over everything
-			</p>
+			{#if data.total > 0}<p class="m-0 text-sm font-bold text-[#82958c]">
+					{data.total}
+					{data.total === 1 ? 'workout' : 'workouts'}
+				</p>{/if}
 		</div>
 
 		{#if data.workouts.length > 0}
@@ -99,15 +94,15 @@
 								{formatWorkoutDate(workout.date)} · {lifecycleLabels[workout.lifecycle]}
 							</p>
 							<h3 class="mt-2 text-xl font-black tracking-tight">
-								{workout.name || 'Untitled workout'}
+								{workoutTitle(workout)}
 							</h3>
 							{#if workout.notes}<p class="mt-3 line-clamp-2 text-sm leading-6 text-[#82958c]">
 									{workout.notes}
-								</p>{:else}<p class="mt-3 text-sm text-[#52665c]">No session notes</p>{/if}
+								</p>{/if}
 							<div
 								class="mt-6 flex items-center justify-between border-t border-white/6 pt-4 text-xs font-bold text-[#70847a]"
 							>
-								<span>View session</span><span
+								<span>Open</span><span
 									class="text-[#c8ff3d] transition-transform group-hover:translate-x-1">→</span
 								>
 							</div>
@@ -138,11 +133,10 @@
 						aria-hidden="true"><path d="M6 7v10M3.5 9v6M18 7v10M20.5 9v6M6 12h12" /></svg
 					></span
 				>
-				<h2 class="mt-5 text-2xl font-black">Your first session starts here.</h2>
+				<h2 class="mt-5 text-2xl font-black">No workouts yet.</h2>
 				<p class="mt-2 max-w-md text-sm leading-6 text-[#82958c]">
-					Show up, log the work, and start building a training history you can be proud of.
+					Every workout you plan or finish is listed here.
 				</p>
-				<a href={resolve('/workouts/new')} class="button-primary mt-6">Start training</a>
 			</div>
 		{/if}
 	</section>

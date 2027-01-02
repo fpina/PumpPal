@@ -1,9 +1,10 @@
 <script lang="ts">
-	import type { ExerciseView } from '$lib/training/application/read-models';
-	import type { SetPerformance } from '$lib/training/domain/set-performance';
+	import type { ExerciseView, SetDefaults, SetView } from '$lib/training/application/read-models';
+	import { formatSetPerformance } from '$lib/training/domain/set-performance';
 	import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
 	import ActionForm from './ActionForm.svelte';
 	import ConfirmForm from './ConfirmForm.svelte';
+	import { setStateLabels } from './set-state-labels';
 	import SetTargetEditor from './SetTargetEditor.svelte';
 	import SetTargetFields from './SetTargetFields.svelte';
 	import SuggestedTarget from './SuggestedTarget.svelte';
@@ -15,36 +16,36 @@
 		editable: boolean;
 		/** Absent once the Training Session has started. */
 		suggestion?: TargetSuggestion;
+		/** For an exercise that has no set to start from. */
+		setDefaults?: SetDefaults | null;
 	}
 
-	let { entry, isLast, editable, suggestion }: Props = $props();
+	let { entry, isLast, editable, suggestion, setDefaults }: Props = $props();
 	const headingId = $props.id();
 
-	const stateLabels = {
-		planned: 'Planned',
-		active: 'Active',
-		completed: 'Complete',
-		skipped: 'Skipped'
-	};
-
-	/** Most sets repeat the one before, so the next one starts from it. */
+	/** Most sets repeat the one before, so the next ones start from it. */
 	const nextTarget = $derived.by(() => {
 		const last = entry.sets.at(-1);
 		return {
-			setNumber: String(entry.sets.length + 1),
+			setCount: last ? '1' : '3',
 			reps: String(last?.reps ?? ''),
 			weight: String(last?.weight ?? ''),
-			weightUnit: last?.weightUnit ?? 'kg',
-			restTimeSeconds: String(last?.restSeconds ?? '')
+			weightUnit: (last ?? setDefaults)?.weightUnit ?? 'kg',
+			restTimeSeconds: String((last ?? setDefaults)?.restSeconds ?? '')
 		};
 	});
 
-	function describe({ reps, weight, weightUnit }: SetPerformance) {
-		return `${reps} reps · ${weight === null ? 'Bodyweight' : `${weight} ${weightUnit}`}`;
+	function notes({ result, restSeconds, ...target }: SetView) {
+		return [
+			result && `Target ${formatSetPerformance(target)}`,
+			restSeconds && `${restSeconds}s rest`
+		]
+			.filter(Boolean)
+			.join(' · ');
 	}
 </script>
 
-<article class="surface overflow-hidden" aria-labelledby={headingId}>
+<article class="surface overflow-hidden" aria-labelledby={headingId} tabindex="-1">
 	<header>
 		<div class="flex items-center gap-4">
 			<span
@@ -113,25 +114,30 @@
 				{#each entry.sets as target (target.id)}
 					<li>
 						<span class="number"><span class="sr-only">Set </span>{target.setNumber}</span>
-						<p class="target">Set Target: {describe(target)}</p>
-						<p class="result">Set Result: {target.result ? describe(target.result) : '—'}</p>
-						<p class="rest">{target.restSeconds ? `${target.restSeconds}s rest` : 'No rest'}</p>
-						<span class={`state ${target.state}`}>{stateLabels[target.state]}</span>
-						<div class="edit">
-							{#if target.capabilities.canEdit}
-								<SetTargetEditor
-									{target}
-									prescriptionExerciseId={entry.id}
-									exerciseName={entry.exercise.name}
-								/>
-							{:else}<span class="text-xs text-[#8da097]">Locked</span>{/if}
-						</div>
+						<p>
+							<strong
+								>{target.result
+									? `Did ${formatSetPerformance(target.result)}`
+									: formatSetPerformance(target)}</strong
+							>
+							<small>{notes(target)}</small>
+						</p>
+						{#if target.state !== 'planned'}
+							<span class={`state ${target.state}`}>{setStateLabels[target.state]}</span>
+						{/if}
+						{#if target.capabilities.canEdit}
+							<SetTargetEditor
+								{target}
+								prescriptionExerciseId={entry.id}
+								exerciseName={entry.exercise.name}
+							/>
+						{/if}
 					</li>
 				{/each}
 			</ol>
 		{:else}
 			<p class="surface-soft m-0 p-4 text-center text-sm text-[#8da097]">
-				No sets logged. Make the first one count.
+				No sets yet. Say how many below.
 			</p>
 		{/if}
 
@@ -146,11 +152,14 @@
 					<!-- A new set brings fresh fields, because a reset goes back to what was first rendered. -->
 					{#key entry.sets.length}
 						<SetTargetFields
-							values={{ ...nextTarget, ...rejection?.values, setNumber: nextTarget.setNumber }}
+							adding
+							values={{ ...nextTarget, ...rejection?.values }}
 							errors={rejection?.errors}
 						/>
 					{/key}
-					<button type="submit" class="button-primary !min-h-11 self-end !py-2">Add set</button>
+					<button type="submit" class="button-primary !min-h-11 self-end !py-2"
+						>{entry.sets.length === 0 ? 'Add sets' : 'Add set'}</button
+					>
 				{/snippet}
 			</ActionForm>
 		{/if}
@@ -158,6 +167,11 @@
 </article>
 
 <style>
+	/* Clear of the site header when the page moves here. */
+	article {
+		scroll-margin-top: 6rem;
+		outline: none;
+	}
 	header {
 		display: flex;
 		flex-wrap: wrap;
@@ -192,48 +206,32 @@
 		list-style: none;
 		font-size: 0.875rem;
 	}
-	/* On a phone: target above result, state above rest, and editing always in reach. */
 	li {
-		display: grid;
-		grid-template:
-			'number target edit' auto
-			'number result edit' auto
-			'number state rest' auto / auto 1fr auto;
+		display: flex;
+		min-height: 3.6rem;
 		align-items: center;
-		gap: 0.2rem 0.9rem;
-		padding: 0.7rem 0.9rem;
+		gap: 0.9rem;
+		padding: 0.4rem 0.9rem;
 	}
 	li + li {
 		border-top: 1px solid rgba(255, 255, 255, 0.05);
 	}
 	li p {
+		flex: 1;
 		margin: 0;
 	}
+	li small {
+		display: block;
+		color: #9fb0a7;
+	}
+	li small:empty {
+		display: none;
+	}
 	.number {
-		grid-area: number;
 		color: var(--lime);
 		font-weight: 900;
 	}
-	.target {
-		grid-area: target;
-		font-weight: 700;
-	}
-	.result {
-		grid-area: result;
-		color: #b1c0b8;
-	}
-	.rest {
-		grid-area: rest;
-		color: #9fb0a7;
-		text-align: right;
-	}
-	.edit {
-		grid-area: edit;
-		text-align: right;
-	}
 	.state {
-		grid-area: state;
-		justify-self: start;
 		border-radius: 99px;
 		background: rgba(255, 255, 255, 0.05);
 		color: #8da097;
@@ -254,11 +252,5 @@
 	.state.skipped {
 		background: rgba(255, 122, 69, 0.1);
 		color: #ff9a70;
-	}
-	@media (min-width: 768px) {
-		li {
-			grid-template: 'number target result rest state edit' auto / 1.5rem 1.3fr 1.3fr 5.5rem 6rem 4rem;
-			padding-block: 0.4rem;
-		}
 	}
 </style>

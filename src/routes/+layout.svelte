@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { rememberTimeZone } from '$lib/workout-date';
+	import NewWorkout from '$lib/workouts/NewWorkout.svelte';
 	import StaleNotice from '$lib/workouts/StaleNotice.svelte';
 	import { onMount } from 'svelte';
 	import '../app.css';
@@ -25,24 +26,19 @@
 					aria-hidden="true"><path d="M6 7v10M3.5 9v6M18 7v10M20.5 9v6M6 12h12" /></svg
 				>
 			</span>
-			<span class="text-lg font-black tracking-[-0.04em]"
+			<span class="text-lg font-black tracking-[-0.04em] max-[359px]:sr-only"
 				>PUMP<span class="text-[#c8ff3d]">PAL</span></span
 			>
 		</a>
 
-		<div class="flex items-center gap-2 sm:gap-3">
+		<div class="flex items-center gap-1.5 sm:gap-3">
 			{#if data.user}
 				<div class="mr-1 hidden items-center gap-2 border-r border-white/8 pr-4 md:flex">
 					<span
 						class="grid size-8 place-items-center rounded-full bg-[#3ee8cf]/12 text-xs font-black text-[#3ee8cf]"
 						>{data.user.name.slice(0, 1).toUpperCase()}</span
 					>
-					<div class="leading-tight">
-						<p class="m-0 text-xs font-bold text-white">{data.user.name}</p>
-						<p class="m-0 text-[0.62rem] font-semibold uppercase tracking-wider text-[#70847a]">
-							Athlete
-						</p>
-					</div>
+					<p class="m-0 text-xs font-bold text-white">{data.user.name}</p>
 				</div>
 				<a href={resolve('/progress')} class="button-ghost !min-h-10 !px-3" aria-label="Progress">
 					<svg
@@ -55,7 +51,11 @@
 					>
 					<span class="hidden sm:inline">Progress</span>
 				</a>
-				<a href={resolve('/workouts/new')} class="button-primary !min-h-10 !px-3 sm:!px-4">
+				<NewWorkout
+					token={data.newWorkoutToken}
+					class="button-primary !min-h-10 !px-3 sm:!px-4"
+					inHeader
+				>
 					<svg
 						viewBox="0 0 24 24"
 						class="size-4"
@@ -65,7 +65,7 @@
 						aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg
 					>
 					<span class="hidden sm:inline">New workout</span><span class="sm:hidden">New</span>
-				</a>
+				</NewWorkout>
 				<form method="POST" action="/auth/logout">
 					<button type="submit" class="button-ghost !min-h-10 !px-3" aria-label="Sign out">
 						<svg

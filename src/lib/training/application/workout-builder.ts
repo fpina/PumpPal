@@ -3,7 +3,7 @@ import { customExercise, isVisibleTo } from '../domain/exercise-catalog';
 import { setPerformance, type WeightUnit } from '../domain/set-performance';
 import {
 	addExercise,
-	addSetTarget,
+	addSetTargets,
 	canDeletePrescription,
 	canEditPrescription,
 	deleteSetTarget,
@@ -18,7 +18,6 @@ import {
 import type { PrescriptionLocator, TrainingStores, TrainingUnitOfWork } from './ports';
 
 export interface SetTargetValues {
-	setNumber: number;
 	reps: number;
 	weight?: number | null;
 	weightUnit?: WeightUnit | null;
@@ -61,8 +60,16 @@ interface Commands {
 		prescriptionExerciseId: number;
 		/** How many Set Targets the Athlete saw, which makes a retry safe. */
 		knownSetCount?: number;
+		/** Where they go. They follow the other Set Targets without it. */
+		setNumber?: number;
+		/** How many equal Set Targets to add. */
+		setCount?: number;
 	} & SetTargetValues;
-	update_set_target: { prescriptionExerciseId: number; setTargetId: number } & SetTargetValues;
+	update_set_target: {
+		prescriptionExerciseId: number;
+		setTargetId: number;
+		setNumber: number;
+	} & SetTargetValues;
 	delete_set_target: { setTargetId: number };
 	set_working_target: {
 		prescriptionExerciseId: number;
@@ -77,6 +84,7 @@ interface CreatedIds {
 	repeat_prescription: { prescriptionId: number };
 	add_prescription_exercise: { prescriptionExerciseId: number };
 	create_custom_exercise: { exerciseId: number; prescriptionExerciseId: number };
+	/** The first one that was added. */
 	add_set_target: { setTargetId: number };
 }
 
@@ -275,19 +283,20 @@ const handlers: Handlers = {
 	},
 
 	async add_set_target(stores, athleteId, command) {
-		const { prescriptionExerciseId, setNumber, knownSetCount } = command;
+		const { prescriptionExerciseId, setNumber, knownSetCount, setCount } = command;
 		const edited = await edit(
 			stores,
 			athleteId,
 			{ prescriptionExerciseId },
 			(prescription, facts) =>
-				addSetTarget(
+				addSetTargets(
 					prescription,
 					facts,
 					prescriptionExerciseId,
 					target(command),
 					setNumber,
-					knownSetCount
+					knownSetCount,
+					setCount
 				)
 		);
 		if (!edited.ok) return edited;
