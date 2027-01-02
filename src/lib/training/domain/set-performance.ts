@@ -20,10 +20,13 @@ export function setPerformance(
 	return { reps, weight: weight ?? null, weightUnit: weightUnit ?? 'kg' };
 }
 
-export interface SetComparison {
-	direction: 'up' | 'same' | 'down';
-	label: string;
-}
+/** What changed since the last time, and by how much. The amount is never negative. */
+export type SetComparison =
+	| { direction: 'same'; change: 'none' }
+	| { direction: 'down'; change: 'no_reps' }
+	| { direction: 'up' | 'down'; change: 'reps'; amount: number }
+	| { direction: 'up' | 'down'; change: 'load'; amount: number; weightUnit: WeightUnit }
+	| { direction: 'up'; change: 'estimated_max'; amount: number; weightUnit: WeightUnit };
 
 export type PersonalBestKind = 'load' | 'reps' | 'estimated_max';
 
@@ -62,36 +65,30 @@ export function estimatedMaxKg({ reps, weight, weightUnit }: SetPerformance) {
 	return reps === 1 ? kilograms : kilograms * (1 + reps / 30);
 }
 
-function countReps(count: number) {
-	return `${count} ${count === 1 ? 'rep' : 'reps'}`;
-}
-
 /** Compares load first, then reps at the same load, then estimated one-rep max. */
 export function compareSetPerformance(now: SetPerformance, before: SetPerformance): SetComparison {
 	if (now.reps === 0) {
 		return before.reps === 0
-			? { direction: 'same', label: 'Same as last time' }
-			: { direction: 'down', label: 'No reps this time' };
+			? { direction: 'same', change: 'none' }
+			: { direction: 'down', change: 'no_reps' };
 	}
 	const reps = now.reps - before.reps;
-	if (before.reps === 0) return { direction: 'up', label: `Up ${countReps(reps)}` };
+	if (before.reps === 0) return { direction: 'up', change: 'reps', amount: reps };
 
+	const { weightUnit } = now;
 	const load = loadDifference(now, before);
-	if (load > 0) return { direction: 'up', label: `Up ${load} ${now.weightUnit}` };
+	if (load > 0) return { direction: 'up', change: 'load', amount: load, weightUnit };
 	if (load === 0) {
-		if (reps > 0) return { direction: 'up', label: `Up ${countReps(reps)}` };
-		if (reps < 0) return { direction: 'down', label: `Down ${countReps(-reps)}` };
-		return { direction: 'same', label: 'Same as last time' };
+		if (reps > 0) return { direction: 'up', change: 'reps', amount: reps };
+		if (reps < 0) return { direction: 'down', change: 'reps', amount: -reps };
+		return { direction: 'same', change: 'none' };
 	}
 
-	const estimatedMax = round(
-		fromKg(estimatedMaxKg(now) - estimatedMaxKg(before), now.weightUnit),
-		1
-	);
+	const estimatedMax = round(fromKg(estimatedMaxKg(now) - estimatedMaxKg(before), weightUnit), 1);
 	if (estimatedMax > 0) {
-		return { direction: 'up', label: `Est. max up ${estimatedMax} ${now.weightUnit}` };
+		return { direction: 'up', change: 'estimated_max', amount: estimatedMax, weightUnit };
 	}
-	return { direction: 'down', label: `Down ${-load} ${now.weightUnit}` };
+	return { direction: 'down', change: 'load', amount: -load, weightUnit };
 }
 
 /** Names the best that `now` improves on, or null when it beats nothing or there is no history. */
@@ -120,12 +117,20 @@ export function personalBestKind(
 	return round(improvement, 1) > 0 ? 'estimated_max' : null;
 }
 
-export function formatSetPerformance({ reps, weight, weightUnit }: SetPerformance) {
-	return weight === null ? `${reps} × Bodyweight` : `${reps} × ${weight} ${weightUnit}`;
+/** Whether both are the same reps at the same load. */
+export function isSamePerformance(
+	a: Omit<SetPerformance, 'reps'> & { reps: number | null },
+	b: SetPerformance
+) {
+	return (
+		a.reps === b.reps &&
+		a.weight === b.weight &&
+		(a.weight === null || a.weightUnit === b.weightUnit)
+	);
 }
 
 /** The load of `set` expressed in `unit`, or null when no conversion is needed. */
-export function formatConvertedLoad(set: SetPerformance, unit: WeightUnit) {
+export function convertedLoad(set: SetPerformance, unit: WeightUnit) {
 	if (set.weight === null || set.weightUnit === unit) return null;
-	return `about ${round(fromKg(toKg(set.weight, set.weightUnit), unit), 1)} ${unit}`;
+	return round(fromKg(toKg(set.weight, set.weightUnit), unit), 1);
 }

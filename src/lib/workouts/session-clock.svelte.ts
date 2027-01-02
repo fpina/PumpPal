@@ -1,3 +1,4 @@
+import { message, type Message, type Text } from '$lib/i18n/message';
 import type { TrainingView } from '$lib/training/application/read-models';
 import { formatDuration } from './duration';
 
@@ -19,7 +20,7 @@ export class SessionClock {
 	/** The rest deadline that has not been announced yet. */
 	#pendingRest: number | null = null;
 	/** Text for an `aria-live` region. It changes only when there is something new to say. */
-	announcement = $state('');
+	announcement = $state<Text | Message | ''>('');
 
 	readonly elapsed = $derived.by(() => {
 		const { durationSeconds, activeSince } = this.#session();
@@ -61,7 +62,10 @@ export class SessionClock {
 			const remaining = deadline === null ? 0 : deadline - Date.now();
 			// A rest that ended before the page opened is shown, but it is no longer news.
 			this.#pendingRest = remaining > 0 ? deadline : null;
-			this.announcement = remaining > 0 ? `Rest for ${Math.ceil(remaining / 1000)} seconds.` : '';
+			this.announcement =
+				remaining > 0
+					? message('Rest for {seconds} seconds.', { seconds: Math.ceil(remaining / 1000) })
+					: '';
 			if (remaining <= 0) return;
 			const timeout = setTimeout(refresh, remaining);
 			return () => clearTimeout(timeout);

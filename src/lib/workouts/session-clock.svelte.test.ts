@@ -1,3 +1,4 @@
+import { message } from '$lib/i18n';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatDuration } from './duration';
@@ -70,11 +71,11 @@ describe('rest', () => {
 	it('counts down to the stored deadline and announces the end once', () => {
 		const { clock } = run({ restEndsAt: after(90) });
 		expect([clock.rest, clock.restRemaining]).toEqual(['resting', '01:30']);
-		expect(clock.announcement).toBe('Rest for 90 seconds.');
+		expect(clock.announcement).toEqual(message('Rest for {seconds} seconds.', { seconds: 90 }));
 
 		pass(89);
 		expect([clock.rest, clock.restRemaining]).toEqual(['resting', '00:01']);
-		expect(clock.announcement).toBe('Rest for 90 seconds.');
+		expect(clock.announcement).toEqual(message('Rest for {seconds} seconds.', { seconds: 90 }));
 
 		pass(1);
 		expect(clock.rest).toBe('over');

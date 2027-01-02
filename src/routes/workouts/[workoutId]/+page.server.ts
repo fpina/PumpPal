@@ -1,3 +1,5 @@
+import { say } from '$lib/i18n/message';
+import { storedMuscleGroup } from '$lib/i18n/muscle-group';
 import { logOperationalFailure } from '$lib/server/operational-log';
 import { targetSuggestions, trainingQueries } from '$lib/server/training';
 import { builderAction, setWorkingTargetAction } from '$lib/server/workout-builder-action';
@@ -24,7 +26,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 	const workoutId = positiveRouteId(params.workoutId);
 	if (!workoutId) {
-		throw error(404, 'Workout not found.');
+		throw error(404, say('Workout not found.'));
 	}
 
 	let workout;
@@ -38,11 +40,11 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		]);
 	} catch (cause) {
 		logOperationalFailure('workout.load', cause);
-		throw error(500, 'Could not load this workout.');
+		throw error(500, say('Could not load this workout.'));
 	}
 
 	if (!workout) {
-		throw error(404, 'Workout not found.');
+		throw error(404, say('Workout not found.'));
 	}
 
 	// Suggestions are optional, so a failure to make them must not keep an Athlete from planning.
@@ -56,8 +58,8 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	return { workout, availableExercises, setDefaults, suggestions, repeatToken: randomUUID() };
 };
 
-const FINISHED = 'You have finished this workout, so its plan can no longer change.';
-const EXERCISE_NOT_FOUND = 'That exercise is no longer in this workout.';
+const FINISHED = say('You have finished this workout, so its plan can no longer change.');
+const EXERCISE_NOT_FOUND = say('That exercise is no longer in this workout.');
 
 export const actions = {
 	repeatWorkout: builderAction({
@@ -136,9 +138,10 @@ export const actions = {
 		intent: 'createExercise',
 		operation: 'workout.create_exercise',
 		schema: createExerciseSchema,
-		command: (input, workoutId) => ({
+		command: ({ muscleGroup, ...input }, workoutId) => ({
 			type: 'create_custom_exercise',
 			prescriptionId: workoutId,
+			muscleGroup: muscleGroup && storedMuscleGroup(muscleGroup),
 			...input
 		}),
 		messages: {

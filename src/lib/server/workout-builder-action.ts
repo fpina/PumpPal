@@ -1,3 +1,4 @@
+import type { Text } from '$lib/i18n/message';
 import type {
 	WorkoutBuilderCommand,
 	WorkoutBuilderOutcome
@@ -5,6 +6,7 @@ import type {
 import { workingTargetSchema } from '$lib/types/workout.validation';
 import { fail, type RequestEvent } from '@sveltejs/kit';
 import type { z } from 'zod';
+import { fieldErrors } from './field-errors';
 import { logOperationalFailure } from './operational-log';
 import { workoutBuilder } from './training';
 import { positiveRouteId, requireAthleteId } from './workout-route';
@@ -21,13 +23,13 @@ interface BuilderAction<S extends z.ZodObject, T extends CommandType> {
 	command: (input: z.infer<S>, workoutId: number) => WorkoutBuilderCommand<T>;
 	/** What the Athlete reads. */
 	messages: {
-		invalid: string;
-		notFound: string;
-		invalidTransition: string;
-		conflict?: string;
-		operational: string;
+		invalid: Text;
+		notFound: Text;
+		invalidTransition: Text;
+		conflict?: Text;
+		operational: Text;
 		/** Or where to go next. */
-		done: string | ((outcome: Extract<WorkoutBuilderOutcome<T>, { ok: true }>) => never);
+		done: Text | '' | ((outcome: Extract<WorkoutBuilderOutcome<T>, { ok: true }>) => never);
 	};
 }
 
@@ -51,14 +53,14 @@ export function builderAction<S extends z.ZodObject, T extends CommandType>({
 		);
 		const rejected = (
 			status: number,
-			message: string,
-			errors: Record<string, string[] | undefined> = {}
+			message: Text,
+			errors: Record<string, Text[] | undefined> = {}
 		) => fail(status, { intent, success: false, message, errors, values });
 
 		const workoutId = positiveRouteId(params.workoutId);
 		const input = schema.safeParse(values);
 		if (!input.success) {
-			return rejected(400, messages.invalid, input.error.flatten().fieldErrors);
+			return rejected(400, messages.invalid, fieldErrors(input.error));
 		}
 		// A form that names its workout must name the one it was submitted to.
 		if (!workoutId || ('workoutId' in input.data && input.data.workoutId !== workoutId)) {
@@ -83,7 +85,7 @@ export function builderAction<S extends z.ZodObject, T extends CommandType>({
 }
 
 /** Accepts a Target Suggestion, while planning or while training. `done` is what the Athlete reads. */
-export const setWorkingTargetAction = (done: string) =>
+export const setWorkingTargetAction = (done: Text | '') =>
 	builderAction({
 		intent: 'setWorkingTarget',
 		operation: 'workout.set_working_target',

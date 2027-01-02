@@ -37,9 +37,12 @@ describe('Target Suggestions', () => {
 				kind: 'increase',
 				target: { reps: 8, weight: 102.5, weightUnit: 'kg' },
 				setCount: 2,
-				reason: 'All target reps completed twice at 100 kg.'
+				reason: { code: 'reached_load', sessions: 2, weight: 100, weightUnit: 'kg' }
 			},
-			[bench.id]: { kind: 'none', reason: expect.stringMatching(/So far: 0\.$/) }
+			[bench.id]: {
+				kind: 'none',
+				reason: expect.objectContaining({ code: 'too_few_sessions', sessions: 0 })
+			}
 		});
 	});
 

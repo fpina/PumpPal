@@ -102,14 +102,17 @@ _Avoid_: Personal exercise, user exercise
 
 ## Interface wording
 
-The terms above are for code, tests, and issues. What an Athlete reads uses everyday words instead:
+The terms above are for code, tests, and issues. What an Athlete reads uses everyday words instead, in English or in Portuguese (Portugal), which addresses them as "tu":
 
-| Term                                   | In the interface                                    |
-| -------------------------------------- | --------------------------------------------------- |
-| Workout Prescription, Training Session | workout                                             |
-| Prescription Exercise, Custom Exercise | exercise                                            |
-| Set Target                             | set, or target when it stands next to what was done |
-| Set Result                             | what you did, as in "Did 8 × 60 kg"                 |
-| Set Progress                           | to do, now, done, skipped                           |
-| Training Segment                       | part, shown only when there is more than one        |
-| Reopen                                 | continue                                            |
+| Term                                   | In English                                          | In Portuguese                       |
+| -------------------------------------- | --------------------------------------------------- | ----------------------------------- |
+| Workout Prescription, Training Session | workout                                             | treino                              |
+| Prescription Exercise, Custom Exercise | exercise                                            | exercício                           |
+| Set Target                             | set, or target when it stands next to what was done | série, ou objetivo                  |
+| Set Result                             | what you did, as in "Did 8 × 60 kg"                 | o que fizeste ("Fizeste 8 × 60 kg") |
+| Set Progress                           | to do, now, done, skipped                           | por fazer, agora, feita, saltada    |
+| Training Segment                       | part, shown only when there is more than one        | parte                               |
+| Reopen                                 | continue                                            | continuar                           |
+| Personal Best                          | personal best, new best                             | recorde pessoal, novo recorde       |
+
+All texts are in `src/lib/i18n/portuguese.ts`, with the English text as the key (ADR 0010).

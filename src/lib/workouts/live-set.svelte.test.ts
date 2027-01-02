@@ -119,7 +119,7 @@ describe('a suggested target', () => {
 		kind: 'increase',
 		target: { reps: 8, weight: 62.5, weightUnit: 'kg' },
 		setCount: 2,
-		reason: 'All target reps completed twice at 60 kg.'
+		reason: { code: 'reached_load', sessions: 2, weight: 60, weightUnit: 'kg' }
 	};
 	const editable = { ...setView().capabilities, canEdit: true };
 	const warmUp = setView({ id: 6, weight: 40, capabilities: editable });
@@ -140,7 +140,7 @@ describe('a suggested target', () => {
 	it('is offered with its reason, for all working sets at once', () => {
 		const accept = show(first, [warmUp, first, second])!;
 		expect(accept).toHaveTextContent('Use suggested 8 × 62.5 kg for 2 sets');
-		expect(screen.getByText(suggestion.reason)).toBeVisible();
+		expect(screen.getByText('All target reps completed twice at 60 kg.')).toBeVisible();
 		// Nothing changes until it is accepted.
 		expect(button('Done · 8 × 60 kg')).toBeEnabled();
 		expect(Object.fromEntries(new FormData(accept.closest('form')!))).toEqual({
@@ -158,10 +158,10 @@ describe('a suggested target', () => {
 		['during a warm-up', warmUp, [warmUp, first, second]],
 		['when it is the target already', planned, [warmUp, planned]],
 		['once a working set is done', second, [done, second]],
-		['when there is none', first, [first], { kind: 'none', reason: 'Too early.' }]
+		['when there is none', first, [first], { kind: 'none', reason: { code: 'mixed_loads' } }]
 	])('is not offered %s', (_, target, sets, advised) => {
 		expect(show(target, sets, advised)).toBeNull();
-		expect(screen.queryByText('Too early.')).toBeNull();
+		expect(screen.queryByText(/cannot be compared/)).toBeNull();
 	});
 });
 

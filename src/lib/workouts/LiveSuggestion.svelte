@@ -1,8 +1,12 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import type { ExerciseView, SetView } from '$lib/training/application/read-models';
 	import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
 	import ActionForm from './ActionForm.svelte';
+	import { suggestionReason } from './explanations';
 	import { suggestedChange } from './suggested-change';
+
+	const { t, set } = useI18n();
 
 	interface Props {
 		entry: ExerciseView;
@@ -21,11 +25,11 @@
 	 */
 	const change = $derived.by(() => {
 		if (suggestion.kind === 'none') return null;
-		const { working, alreadyPlanned, targetText } = suggestedChange(entry.sets, suggestion.target);
+		const { working, alreadyPlanned } = suggestedChange(entry.sets, suggestion.target);
 		const isWorking = working.some(({ id }) => id === target.id);
 		const canChange = working.every(({ capabilities }) => capabilities.canEdit);
 		if (alreadyPlanned || !isWorking || !canChange) return null;
-		return { targetText, setCount: working.length };
+		return { setCount: working.length };
 	});
 </script>
 
@@ -42,11 +46,14 @@
 		class="live-suggestion"
 		onsuccess={onaccept}
 	>
-		<p>{suggestion.reason}</p>
+		<p>{t(suggestionReason(suggestion.reason))}</p>
 		<button type="submit" {disabled}
-			>Use suggested {change.targetText}{change.setCount > 1
-				? ` for ${change.setCount} sets`
-				: ''}</button
+			>{change.setCount > 1
+				? t('Use suggested {set} for {count} sets', {
+						set: set(suggestion.target),
+						count: change.setCount
+					})
+				: t('Use suggested {set}', { set: set(suggestion.target) })}</button
 		>
 	</ActionForm>
 {/if}

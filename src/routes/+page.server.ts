@@ -1,3 +1,4 @@
+import { say } from '$lib/i18n/message';
 import { logOperationalFailure } from '$lib/server/operational-log';
 import { trainingQueries, trainingSessions, workoutBuilder } from '$lib/server/training';
 import { requireAthleteId } from '$lib/server/workout-route';
@@ -38,7 +39,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		};
 	} catch (cause) {
 		logOperationalFailure('workout.list', cause);
-		throw error(500, 'Could not load your workouts.');
+		throw error(500, say('Could not load your workouts.'));
 	}
 };
 
@@ -47,7 +48,7 @@ export const actions = {
 	create: async ({ request, locals }) => {
 		const athleteId = requireAthleteId(locals);
 		const input = createWorkoutSchema.safeParse(Object.fromEntries(await request.formData()));
-		if (!input.success) return fail(400, { message: 'Could not start a workout.' });
+		if (!input.success) return fail(400, { message: say('Could not start a workout.') });
 
 		let prescriptionId;
 		try {
@@ -58,13 +59,15 @@ export const actions = {
 					...input.data
 				});
 				if (!outcome.ok) {
-					return fail(409, { message: 'That request has already been used. Please try again.' });
+					return fail(409, {
+						message: say('That request has already been used. Please try again.')
+					});
 				}
 				prescriptionId = outcome.prescriptionId;
 			}
 		} catch (cause) {
 			logOperationalFailure('workout.create', cause);
-			return fail(500, { message: 'Could not start a workout. Please try again.' });
+			return fail(500, { message: say('Could not start a workout. Please try again.') });
 		}
 		redirect(303, `/workouts/${prescriptionId}`);
 	},
@@ -76,7 +79,7 @@ export const actions = {
 	trainAgain: async ({ request, locals }) => {
 		const athleteId = requireAthleteId(locals);
 		const input = repeatWorkoutSchema.safeParse(Object.fromEntries(await request.formData()));
-		if (!input.success) return fail(400, { message: 'Could not repeat this workout.' });
+		if (!input.success) return fail(400, { message: say('Could not repeat this workout.') });
 		const { workoutId, repeatToken, date } = input.data;
 
 		let repeated;
@@ -93,15 +96,17 @@ export const actions = {
 			}
 		} catch (cause) {
 			logOperationalFailure('workout.train_again', cause);
-			return fail(500, { message: 'Could not start this workout. Please try again.' });
+			return fail(500, { message: say('Could not start this workout. Please try again.') });
 		}
 		if (!repeated.ok) {
 			return repeated.code === 'not_found'
-				? fail(404, { message: 'Workout not found.' })
-				: fail(409, { message: 'That request has already been used. Please try again.' });
+				? fail(404, { message: say('Workout not found.') })
+				: fail(409, { message: say('That request has already been used. Please try again.') });
 		}
 		if (!started?.ok) {
-			return fail(409, { message: 'This workout has already been trained. Please try again.' });
+			return fail(409, {
+				message: say('This workout has already been trained. Please try again.')
+			});
 		}
 		redirect(303, `/workouts/${repeated.prescriptionId}/live`);
 	}

@@ -1,6 +1,6 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import type { ExerciseView, SetDefaults, SetView } from '$lib/training/application/read-models';
-	import { formatSetPerformance } from '$lib/training/domain/set-performance';
 	import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
 	import ActionForm from './ActionForm.svelte';
 	import ConfirmForm from './ConfirmForm.svelte';
@@ -8,6 +8,8 @@
 	import SetTargetEditor from './SetTargetEditor.svelte';
 	import SetTargetFields from './SetTargetFields.svelte';
 	import SuggestedTarget from './SuggestedTarget.svelte';
+
+	const { t, set, exercise, muscleGroup } = useI18n();
 
 	interface Props {
 		entry: ExerciseView;
@@ -22,6 +24,7 @@
 
 	let { entry, isLast, editable, suggestion, setDefaults }: Props = $props();
 	const headingId = $props.id();
+	const name = $derived(exercise(entry.exercise.name));
 
 	/** Most sets repeat the one before, so the next ones start from it. */
 	const nextTarget = $derived.by(() => {
@@ -37,8 +40,8 @@
 
 	function notes({ result, restSeconds, ...target }: SetView) {
 		return [
-			result && `Target ${formatSetPerformance(target)}`,
-			restSeconds && `${restSeconds}s rest`
+			result && t('Target {set}', { set: set(target) }),
+			restSeconds && t('{seconds}s rest', { seconds: restSeconds })
 		]
 			.filter(Boolean)
 			.join(' · ');
@@ -54,7 +57,7 @@
 			>
 			<div>
 				<h3 id={headingId} class="m-0 text-xl font-black tracking-tight text-white">
-					{entry.exercise.name}
+					{name}
 				</h3>
 				{#if entry.notes}<p class="mt-1 text-xs text-[#8da097]">{entry.notes}</p>{/if}
 			</div>
@@ -63,7 +66,7 @@
 			{#if entry.exercise.muscleGroup}
 				<span
 					class="mr-1 rounded-full border border-[#3ee8cf]/20 bg-[#3ee8cf]/8 px-3 py-1.5 text-[0.65rem] font-extrabold uppercase tracking-[0.12em] text-[#3ee8cf]"
-					>{entry.exercise.muscleGroup}</span
+					>{muscleGroup(entry.exercise.muscleGroup)}</span
 				>
 			{/if}
 			{#if editable}
@@ -78,7 +81,7 @@
 						value={entry.position - 1}
 						disabled={entry.position === 1}
 						class="move"
-						aria-label={`Move ${entry.exercise.name} up`}>↑</button
+						aria-label={t('Move {exercise} up', { exercise: name })}>↑</button
 					>
 					<button
 						type="submit"
@@ -86,7 +89,7 @@
 						value={entry.position + 1}
 						disabled={isLast}
 						class="move"
-						aria-label={`Move ${entry.exercise.name} down`}>↓</button
+						aria-label={t('Move {exercise} down', { exercise: name })}>↓</button
 					>
 				</ActionForm>
 			{/if}
@@ -94,12 +97,12 @@
 				<ConfirmForm
 					action="?/removeExercise"
 					fields={{ workoutExerciseId: entry.id }}
-					question={`Remove ${entry.exercise.name}?`}
-					consequence="All of its sets are removed from this workout too."
-					confirmLabel="Remove exercise"
+					question={t('Remove {exercise}?', { exercise: name })}
+					consequence={t('All of its sets are removed from this workout too.')}
+					confirmLabel={t('Remove exercise')}
 					class="min-h-11 px-2 text-xs font-bold text-red-300 hover:text-red-200"
 				>
-					Remove
+					{t('Remove')}
 				</ConfirmForm>
 			{/if}
 		</div>
@@ -113,31 +116,27 @@
 			<ol class="sets">
 				{#each entry.sets as target (target.id)}
 					<li>
-						<span class="number"><span class="sr-only">Set </span>{target.setNumber}</span>
+						<span class="number"
+							><span class="sr-only">{`${t('Set')} `}</span>{target.setNumber}</span
+						>
 						<p>
 							<strong
-								>{target.result
-									? `Did ${formatSetPerformance(target.result)}`
-									: formatSetPerformance(target)}</strong
+								>{target.result ? t('Did {set}', { set: set(target.result) }) : set(target)}</strong
 							>
 							<small>{notes(target)}</small>
 						</p>
 						{#if target.state !== 'planned'}
-							<span class={`state ${target.state}`}>{setStateLabels[target.state]}</span>
+							<span class={`state ${target.state}`}>{t(setStateLabels[target.state])}</span>
 						{/if}
 						{#if target.capabilities.canEdit}
-							<SetTargetEditor
-								{target}
-								prescriptionExerciseId={entry.id}
-								exerciseName={entry.exercise.name}
-							/>
+							<SetTargetEditor {target} prescriptionExerciseId={entry.id} exerciseName={name} />
 						{/if}
 					</li>
 				{/each}
 			</ol>
 		{:else}
 			<p class="surface-soft m-0 p-4 text-center text-sm text-[#8da097]">
-				No sets yet. Say how many below.
+				{t('No sets yet. Say how many below.')}
 			</p>
 		{/if}
 
@@ -158,7 +157,7 @@
 						/>
 					{/key}
 					<button type="submit" class="button-primary !min-h-11 self-end !py-2"
-						>{entry.sets.length === 0 ? 'Add sets' : 'Add set'}</button
+						>{t(entry.sets.length === 0 ? 'Add sets' : 'Add set')}</button
 					>
 				{/snippet}
 			</ActionForm>

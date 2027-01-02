@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { freshness, pageChanged, refreshPage } from './refresh.svelte';
 import StaleNotice from './StaleNotice.svelte';
 
-const NOTICE = 'Saved, but out of date.';
+const NOTICE = 'This page could not refresh, so it may be out of date.';
 const DATA_URL = '/__data.json?x-sveltekit-invalidated=01';
 
 // Loads page data the way SvelteKit does, without the application around it.

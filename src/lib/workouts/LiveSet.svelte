@@ -1,12 +1,13 @@
 <script lang="ts">
+	import { useI18n, type Text } from '$lib/i18n';
 	import type {
 		ExerciseView,
 		SetPreviousPerformance,
 		SetView
 	} from '$lib/training/application/read-models';
 	import {
-		formatConvertedLoad,
-		formatSetPerformance,
+		convertedLoad,
+		isSamePerformance,
 		type PersonalBestKind,
 		type SetPerformance,
 		type WeightUnit
@@ -14,9 +15,12 @@
 	import type { TargetSuggestion } from '$lib/training/domain/target-suggestion';
 	import { untrack } from 'svelte';
 	import ActionForm from './ActionForm.svelte';
+	import { comparisonLabel } from './explanations';
 	import { setStateLabels } from './set-state-labels';
 	import LiveSuggestion from './LiveSuggestion.svelte';
 	import Stepper from './Stepper.svelte';
+
+	const { t, set } = useI18n();
 
 	interface SetInput {
 		reps: number | null;
@@ -35,7 +39,7 @@
 		/** What to aim for in the exercise this set belongs to. */
 		advice?: { entry: ExerciseView; suggestion: TargetSuggestion };
 		/** Why the last submission for this set was refused, when its form is gone. */
-		problem?: string;
+		problem?: Text;
 	}
 
 	let { target, history, isNext = false, settling = false, advice, problem }: Props = $props();
@@ -43,34 +47,26 @@
 	/** The smallest change that most gyms have plates for, one on each side. */
 	const LOAD_STEP = { kg: 2.5, lb: 5 };
 
-	const personalBestLabels: Record<PersonalBestKind, string> = {
+	const personalBestLabels: Record<PersonalBestKind, Text> = {
 		load: 'New best load',
 		reps: 'New best reps',
 		estimated_max: 'New best est. max'
 	};
 
-	const targetText = $derived(formatSetPerformance(target));
-	const resultText = $derived(target.result && formatSetPerformance(target.result));
+	const targetText = $derived(set(target));
+	const resultText = $derived(target.result && set(target.result));
 	const previous = $derived(history?.previous ?? null);
-	const convertedLoad = $derived(
-		previous && formatConvertedLoad(previous, (target.result ?? target).weightUnit)
-	);
+	const converted = $derived(previous && convertedLoad(previous, target.weightUnit));
 
 	/** What the Athlete changed. A refresh of the page must not undo it. */
 	let edited = $state<SetInput | null>(null);
 	const actual = $derived(edited ?? asInput(target));
-	const actualText = $derived(
-		actual.reps === null ? '' : ` · ${formatSetPerformance({ ...actual, reps: actual.reps })}`
+	const doneText = $derived(
+		actual.reps === null
+			? t('Done')
+			: t('Done · {set}', { set: set({ ...actual, reps: actual.reps }) })
 	);
-	const matchesPrevious = $derived.by(() => {
-		if (!previous) return true;
-		const { reps, weight, weightUnit } = asInput(previous);
-		return (
-			reps === actual.reps &&
-			weight === actual.weight &&
-			(weight === null || weightUnit === actual.weightUnit)
-		);
-	});
+	const matchesPrevious = $derived(!previous || isSamePerformance(actual, previous));
 
 	let element: HTMLElement;
 	let wasNext = untrack(() => isNext);
@@ -90,7 +86,12 @@
 
 {#snippet setNumber()}
 	<span class="sr-only"
-		>{`Set ${target.setNumber}, ${isNext ? 'next' : setStateLabels[target.state]}`}</span
+		>{isNext
+			? t('Set {number}, next', { number: target.setNumber })
+			: t('Set {number}, {state}', {
+					number: target.setNumber,
+					state: t(setStateLabels[target.state])
+				})}</span
 	>
 	<span class="set-number" aria-hidden="true">{target.setNumber}</span>
 {/snippet}
@@ -100,18 +101,26 @@
 		<div class="set-summary">
 			{@render setNumber()}
 			<div class="last-time">
-				<span>Last time</span>
+				<span>{t('Last time')}</span>
 				{#if previous}
-					<strong>{formatSetPerformance(previous)}</strong>
-					{#if convertedLoad}<small>{convertedLoad}</small>{/if}
+					<strong>{set(previous)}</strong>
+					{#if converted !== null}
+						<small
+							>{t('about {weight} {unit}', { weight: converted, unit: target.weightUnit })}</small
+						>
+					{/if}
 				{:else}
-					<strong class="no-history">{history ? 'No result' : '—'}</strong>
+					<strong class="no-history">{history ? t('No result') : '—'}</strong>
 				{/if}
 			</div>
 			<div>
-				<span>Target</span>
+				<span>{t('Target')}</span>
 				<strong>{targetText}</strong>
-				<small>{target.restSeconds ? `${target.restSeconds}s rest` : 'No rest'}</small>
+				<small
+					>{target.restSeconds
+						? t('{seconds}s rest', { seconds: target.restSeconds })
+						: t('No rest')}</small
+				>
 			</div>
 		</div>
 	{:else if target.capabilities.canActivate}
@@ -119,22 +128,24 @@
 			<button type="submit" class="set-line" disabled={settling}>
 				{@render setNumber()}
 				<strong>{targetText}</strong>
-				{#if target.state === 'skipped'}<small>Skipped</small>{/if}
-				<span class="do-now">{target.state === 'skipped' ? 'Restore' : 'Do now'}</span>
+				{#if target.state === 'skipped'}<small>{t('Skipped')}</small>{/if}
+				<span class="do-now">{t(target.state === 'skipped' ? 'Restore' : 'Do now')}</span>
 			</button>
 		</ActionForm>
 	{:else}
 		<div class="set-line">
 			{@render setNumber()}
 			<strong>{resultText ?? targetText}</strong>
-			{#if resultText && resultText !== targetText}<small>Target {targetText}</small>{/if}
+			{#if resultText && resultText !== targetText}<small
+					>{t('Target {set}', { set: targetText })}</small
+				>{/if}
 			{#if history?.comparison}
 				<span class={`chip comparison-${history.comparison.direction}`}
-					>{history.comparison.label}</span
+					>{t(comparisonLabel(history.comparison))}</span
 				>
 			{/if}
 			{#if history?.personalBest}
-				<span class="chip personal-best">{personalBestLabels[history.personalBest]}</span>
+				<span class="chip personal-best">{t(personalBestLabels[history.personalBest])}</span>
 			{/if}
 			{#if target.capabilities.canUndo}
 				<ActionForm action="?/undoSetResult" fields={{ setId: target.id }} class="undo">
@@ -142,14 +153,17 @@
 						type="submit"
 						class="button-ghost"
 						disabled={settling}
-						aria-label={`Undo set ${target.setNumber}, ${resultText}`}>Undo</button
+						aria-label={t('Undo set {number}, {set}', {
+							number: target.setNumber,
+							set: resultText ?? ''
+						})}>{t('Undo')}</button
 					>
 				</ActionForm>
 			{/if}
 		</div>
 	{/if}
 
-	{#if problem}<p class="field-error" role="alert">{problem}</p>{/if}
+	{#if problem}<p class="field-error" role="alert">{t(problem)}</p>{/if}
 
 	{#if isNext && target.capabilities.canComplete}
 		{#if advice}
@@ -157,20 +171,20 @@
 		{/if}
 		{#if previous && !matchesPrevious}
 			<button type="button" class="use-previous" onclick={() => (edited = asInput(previous))}
-				>Use last time: {formatSetPerformance(previous)}</button
+				>{t('Use last time: {set}', { set: set(previous) })}</button
 			>
 		{/if}
 		<ActionForm action="?/recordSetResult" fields={{ setId: target.id }} class="actual-form">
 			<Stepper
-				label="Reps"
+				label={t('Reps')}
 				name="reps"
 				step={1}
-				unit="rep"
+				unit={t('rep')}
 				required
 				bind:value={() => actual.reps, (reps) => edit({ reps })}
 			/>
 			<Stepper
-				label="Load"
+				label={t('Load')}
 				name="weight"
 				step={LOAD_STEP[actual.weightUnit]}
 				unit={actual.weightUnit}
@@ -179,17 +193,17 @@
 			/>
 			<select
 				name="weightUnit"
-				aria-label="Unit"
+				aria-label={t('Unit')}
 				bind:value={() => actual.weightUnit, (weightUnit) => edit({ weightUnit })}
 				><option value="kg">kg</option><option value="lb">lb</option></select
 			>
-			<button type="submit" class="button-primary" disabled={settling}>Done{actualText}</button>
+			<button type="submit" class="button-primary" disabled={settling}>{doneText}</button>
 		</ActionForm>
 	{/if}
 
 	{#if isNext && target.capabilities.canSkip}
 		<ActionForm action="?/skipSetTarget" fields={{ setId: target.id }} class="skip">
-			<button type="submit" class="button-ghost" disabled={settling}>Skip set</button>
+			<button type="submit" class="button-ghost" disabled={settling}>{t('Skip set')}</button>
 		</ActionForm>
 	{/if}
 </article>

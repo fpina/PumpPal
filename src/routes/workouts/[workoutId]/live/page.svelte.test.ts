@@ -63,6 +63,8 @@ function pageOf(...states: SetView['state'][]) {
 	return {
 		data: {
 			user: null,
+			language: 'en' as const,
+			locale: 'en-US',
 			newWorkoutToken: '00000000-0000-4000-8000-000000000009' as const,
 			workout,
 			performance: null,

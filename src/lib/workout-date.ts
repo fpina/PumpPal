@@ -31,7 +31,7 @@ export function currentWorkoutDate() {
 
 export function formatWorkoutDate(
 	workoutDate: string,
-	locale?: string | string[],
+	locale: string,
 	monthStyle: 'short' | 'long' = 'short'
 ) {
 	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(workoutDate);
@@ -44,11 +44,4 @@ export function formatWorkoutDate(
 		month: monthStyle,
 		day: 'numeric'
 	}).format(date);
-}
-
-/** The name of a workout, or one made from its Workout Date while it has none. */
-export function workoutTitle({ name, date }: { name: string | null; date: string }) {
-	if (name?.trim()) return name.trim();
-	const weekday = new Intl.DateTimeFormat('en', { timeZone: 'UTC', weekday: 'long' });
-	return `${weekday.format(new Date(`${date}T00:00:00Z`))} workout`;
 }

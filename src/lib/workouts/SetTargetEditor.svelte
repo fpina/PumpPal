@@ -1,9 +1,12 @@
 <script lang="ts">
+	import { useI18n } from '$lib/i18n';
 	import type { SetView } from '$lib/training/application/read-models';
 	import ActionForm from './ActionForm.svelte';
 	import ConfirmForm from './ConfirmForm.svelte';
 	import Dialog from './Dialog.svelte';
 	import SetTargetFields from './SetTargetFields.svelte';
+
+	const { t } = useI18n();
 
 	interface Props {
 		target: SetView;
@@ -26,11 +29,17 @@
 <button
 	type="button"
 	class="edit"
-	aria-label={`Edit set ${target.setNumber} of ${exerciseName}`}
-	onclick={() => dialog.open()}>Edit</button
+	aria-label={t('Edit set {number} of {exercise}', {
+		number: target.setNumber,
+		exercise: exerciseName
+	})}
+	onclick={() => dialog.open()}>{t('Edit')}</button
 >
 
-<Dialog bind:this={dialog} title={`${exerciseName}: edit set ${target.setNumber}`}>
+<Dialog
+	bind:this={dialog}
+	title={t('{exercise}: edit set {number}', { exercise: exerciseName, number: target.setNumber })}
+>
 	{#snippet children(close)}
 		<ActionForm
 			action="?/updateSet"
@@ -40,19 +49,19 @@
 		>
 			{#snippet children({ rejection })}
 				<SetTargetFields values={{ ...stored, ...rejection?.values }} errors={rejection?.errors} />
-				<button type="submit" class="button-primary self-end">Save set</button>
+				<button type="submit" class="button-primary self-end">{t('Save set')}</button>
 			{/snippet}
 		</ActionForm>
 		<div class="mt-5 border-t border-white/6 pt-4">
 			<ConfirmForm
 				action="?/deleteSet"
 				fields={{ setId: target.id }}
-				question={`Delete set ${target.setNumber}?`}
-				consequence="The sets after it move up one number."
-				confirmLabel="Delete set"
+				question={t('Delete set {number}?', { number: target.setNumber })}
+				consequence={t('The sets after it move up one number.')}
+				confirmLabel={t('Delete set')}
 				class="min-h-11 text-sm font-bold text-red-300 hover:text-red-200"
 			>
-				Delete set
+				{t('Delete set')}
 			</ConfirmForm>
 		</div>
 	{/snippet}
